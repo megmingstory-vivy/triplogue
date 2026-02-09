@@ -37,6 +37,13 @@ frontend/.env.local を作成します。
 touch .env.local
 ```
 
+中身↓
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL = Project URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY = Publishable key
+```
+
 <br>
 
 ## API の接続先
@@ -79,6 +86,21 @@ docker compose up --build
 
 <br>
 
+4. 環境変数の設定
+
+backend/.env を作成します。
+
+```bash
+touch .env
+```
+
+中身↓
+
+```bash
+SUPABASE_URL = Project URL
+SUPABASE_SERVICE_ROLE_KEY = Secret keys
+```
+
 ### 注意事項
 
 - フロントエンドは バックエンドが起動していないと API 通信に失敗します<br>
@@ -104,3 +126,21 @@ Docker コンテナを完全に停止したい場合：
 ```bash
 docker compose down
 ```
+
+<br>
+
+### Supabase からキーを取得する手順
+
+1. Supabase にログインして、対象プロジェクトを開く。
+   https://supabase.com/dashboard/project/orhizmeassjmekdochze
+
+2. Project URL をコピーする
+
+- Project Settings → Date API
+- Project URL をコピー
+
+3. API Keys 画面を開く
+
+- Project Settings → API Keys
+- Publishable key をコピー
+- Secret keys をコピー

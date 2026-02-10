@@ -7,9 +7,6 @@ export default function Home() {
   const [message, setMessage] = useState("checking...");
 
   useEffect(() => {
-    console.log("SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL);
-    console.log("SUPABASE_ANON_KEY", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-
     (async () => {
       const { data, error } = await supabase.auth.getSession();
       if (error) {
@@ -22,10 +19,24 @@ export default function Home() {
     })();
   }, []);
 
+  const loginOnce = async () => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: "megmingstory@gmail.com",
+      password: "trip2512",
+    });
+
+    console.log("login error", error);
+    console.log("login session", data?.session);
+    console.log("LOGIN ACCESS TOKEN:", data?.session?.access_token);
+  };
+
   return (
     <main style={{ padding: 24 }}>
       <h1>Supabase connection check</h1>
       <p>{message}</p>
+      <button onClick={loginOnce} style={{ marginTop: 16 }}>
+        login (temp)
+      </button>
     </main>
   );
 }

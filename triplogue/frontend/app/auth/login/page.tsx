@@ -8,6 +8,7 @@
 import { useState } from "react"; // 入力中の email / password を一時的に持つため
 import { supabase } from "@/lib/supabase/client"; // Supabase Auth にログイン要求を送るため
 import { useRouter } from "next/navigation"; // ログイン成功後に画面遷移するため
+import Link from "next/link";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function LoginPage() {
     }
 
     // 成功したら次の画面へ
-    router.push("/trip");
+    router.push("/");
   };
 
   return (
@@ -54,6 +55,9 @@ export default function LoginPage() {
       <button onClick={handleLogin}>ログイン</button>
       {/* ログイン失敗時だけ、メッセージが出る */}
       {error && <p>{error}</p>}
+      <p>
+        はじめてですか？ <Link href="/auth/signup">新規登録へ</Link>
+      </p>
     </main>
   );
 }

@@ -144,3 +144,9 @@ docker compose down
 - Project Settings → API Keys
 - Publishable key をコピー
 - Secret keys をコピー
+
+## DB
+
+- DB変更は supabase/migrations にSQLを追加する
+- Studioは閲覧専用
+- GUIで変更しない

@@ -10,8 +10,6 @@ from fastapi.openapi.utils import get_openapi
 from app.dep.auth import get_current_user
 
 
-load_dotenv()
-
 app = FastAPI()
 
 # Supabase（サーバ専用キー）
@@ -28,6 +26,7 @@ class TripCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
 
+# ===== Trips: create (owner: saito) =====
 @app.post("/api/trips")
 def create_trip(payload: TripCreate, user=Depends(get_current_user)):
     user_id = user["id"]
@@ -37,6 +36,7 @@ def create_trip(payload: TripCreate, user=Depends(get_current_user)):
         raise HTTPException(status_code=500, detail="Insert failed")
     
     return res.data[0]
+# ===== End Trips: create =====
 
 
 

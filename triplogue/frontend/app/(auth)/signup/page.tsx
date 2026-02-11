@@ -96,8 +96,7 @@ export default function SignupPage() {
       {message && <p style={{ marginTop: 12 }}>{message}</p>}
 
       <p style={{ marginTop: 16 }}>
-        すでにアカウントがありますか？{" "}
-        <Link href="/auth/login">ログインへ</Link>
+        すでにアカウントがありますか？ <Link href="/login">ログインへ</Link>
       </p>
     </main>
   );

@@ -1,21 +1,24 @@
 from dotenv import load_dotenv
+load_dotenv()
+
 import os
 
 from fastapi import FastAPI, HTTPException, Header, Depends
 from pydantic import BaseModel, Field
 from supabase import create_client
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.openapi.utils import get_openapi
+from app.dep.auth import get_current_user
 
-
-security = HTTPBearer()
 
 load_dotenv()
 
 app = FastAPI()
 
 # Supabase（サーバ専用キー）
-sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+sb = create_client(
+    os.environ["SUPABASE_URL"], 
+    os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    )
 
 @app.get("/health")
 def health():
@@ -25,29 +28,17 @@ class TripCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
 
-def get_user_id_from_bearer(authorization: str | None) -> str:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing Bearer token")
-    token = authorization.removeprefix("Bearer ").strip()
-
-    try:
-        user = sb.auth.get_user(token).user
-        if not user or not user.id:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        return user.id
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid token")
-
-
 @app.post("/api/trips")
-def create_trip(payload: TripCreate):
-    # 開発中の暫定: user_id固定（あとでBearer認証に戻す）
-    user_id = "00000000-0000-0000-0000-000000000000"
+def create_trip(payload: TripCreate, user=Depends(get_current_user)):
+    user_id = user["id"]
 
     res = sb.table("trips").insert({"user_id": user_id, "title": payload.title}).execute()
     if not res.data:
         raise HTTPException(status_code=500, detail="Insert failed")
+    
     return res.data[0]
+
+
 
 def custom_openapi():
     if app.openapi_schema:

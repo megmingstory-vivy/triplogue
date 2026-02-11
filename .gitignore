@@ -1,0 +1,6 @@
+
+__pycache__/
+*.pyc
+
+
+triplogue/backend/.env

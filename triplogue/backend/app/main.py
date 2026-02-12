@@ -61,7 +61,8 @@ def create_trip(payload: TripCreate):
 def current_user_id(
     authorization: str | None = Header(default=None, alias="Authorization")
 ) -> str:
-    return get_user_id_from_bearer(authorization)
+    user = get_current_user(authorization)
+    return user["id"]
 
 
 # 2) レスポンス用の型（Pydantic）

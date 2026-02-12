@@ -56,7 +56,7 @@ export default function LoginPage() {
       {/* ログイン失敗時だけ、メッセージが出る */}
       {error && <p>{error}</p>}
       <p>
-        はじめてですか？ <Link href="/auth/signup">新規登録へ</Link>
+        はじめてですか？ <Link href="/signup">新規登録へ</Link>
       </p>
     </main>
   );

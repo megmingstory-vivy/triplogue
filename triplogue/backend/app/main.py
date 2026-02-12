@@ -5,13 +5,14 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel, Field
 from supabase import create_client
+from app.routers.me import router as me_router
 
 from app.dep.auth import get_current_user
 
 load_dotenv()
 
 app = FastAPI()
-
+app.include_router(me_router)
 # Supabase（サーバ専用キー）
 sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
 

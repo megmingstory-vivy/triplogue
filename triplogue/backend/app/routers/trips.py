@@ -1,28 +1,33 @@
-# backend/app/routers/trips.py
-
 from typing import Optional, List
 
-from fastapi import APIRouter, HTTPException, Header, Depends
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from supabase import create_client
-import os
-
-# ===== Supabase client（service role）=====
-sb = create_client(
-    os.environ["SUPABASE_URL"],
-    os.environ["SUPABASE_SERVICE_ROLE_KEY"],
-)
 
 router = APIRouter(prefix="/api", tags=["Trips"])
 
+# main.py から渡される Supabase client を保持する
+_sb = None
 
-# ===== 認証（暫定：main.pyと同じロジックをここに持つ） =====
+
+def set_supabase_client(sb):
+    global _sb
+    _sb = sb
+
+
+def _require_sb():
+    if _sb is None:
+        raise RuntimeError("Supabase client is not set. Call trips.set_supabase_client(sb) in main.py")
+    return _sb
+
+
+# ===== 認証：Bearer JWT -> user_id（B方式のまま）=====
+# ※チームのauth.pyに統一できたら、この関数を get_current_user に差し替えればOK
 def get_user_id_from_bearer(authorization: str | None) -> str:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing Bearer token")
-
     token = authorization.removeprefix("Bearer ").strip()
 
+    sb = _require_sb()
     try:
         user = sb.auth.get_user(token).user
         if not user or not user.id:
@@ -38,7 +43,7 @@ def current_user_id(
     return get_user_id_from_bearer(authorization)
 
 
-# ===== Pydantic models =====
+# ===== レスポンス用の型 =====
 class TripCard(BaseModel):
     id: str
     status: str
@@ -82,6 +87,7 @@ class ArchiveResponse(BaseModel):
 
 # ===== ヘルパー =====
 def subscription_is_active(user_id: str) -> bool:
+    # subscriptions運用が始まったら実装
     return False
 
 
@@ -104,6 +110,7 @@ def has_updates_since_generated(generated_at: Optional[str], last_material_at: O
 
 
 def fetch_trip_owned(trip_id: str, user_id: str):
+    sb = _require_sb()
     res = (
         sb.table("trips")
         .select("id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable")
@@ -119,9 +126,12 @@ def fetch_trip_owned(trip_id: str, user_id: str):
     return row
 
 
-# ===== GET /api/trips =====
+# ----------------------------
+# GET /api/trips（一覧）
+# ----------------------------
 @router.get("/trips", response_model=TripsListResponse)
 def list_trips(user_id: str = Depends(current_user_id)):
+    sb = _require_sb()
     sub_active = subscription_is_active(user_id)
 
     res = (
@@ -160,7 +170,9 @@ def list_trips(user_id: str = Depends(current_user_id)):
     return TripsListResponse(trips=trips)
 
 
-# ===== GET /api/trips/{trip_id} =====
+# ----------------------------
+# GET /api/trips/{trip_id}（詳細）
+# ----------------------------
 @router.get("/trips/{trip_id}", response_model=TripDetailResponse)
 def get_trip(trip_id: str, user_id: str = Depends(current_user_id)):
     r = fetch_trip_owned(trip_id, user_id)
@@ -182,9 +194,12 @@ def get_trip(trip_id: str, user_id: str = Depends(current_user_id)):
     )
 
 
-# ===== PATCH /api/trips/{trip_id} =====
+# ----------------------------
+# PATCH /api/trips/{trip_id}（title更新だけ）
+# ----------------------------
 @router.patch("/trips/{trip_id}", response_model=TripPatchResponse)
 def patch_trip(trip_id: str, body: TripPatchRequest, user_id: str = Depends(current_user_id)):
+    sb = _require_sb()
     _ = fetch_trip_owned(trip_id, user_id)
 
     if body.title is None:
@@ -212,9 +227,12 @@ def patch_trip(trip_id: str, body: TripPatchRequest, user_id: str = Depends(curr
     )
 
 
-# ===== POST /api/trips/{trip_id}/archive =====
+# ----------------------------
+# POST /api/trips/{trip_id}/archive（旅終了：archivedにする）
+# ----------------------------
 @router.post("/trips/{trip_id}/archive", response_model=ArchiveResponse)
 def archive_trip(trip_id: str, user_id: str = Depends(current_user_id)):
+    sb = _require_sb()
     r0 = fetch_trip_owned(trip_id, user_id)
 
     if r0["status"] != "archived":

@@ -1,13 +1,12 @@
-# backend/app/main.py
-
-from dotenv import load_dotenv
 import os
 
-from fastapi import FastAPI
-from supabase import create_client
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.openapi.utils import get_openapi
+from pydantic import BaseModel, Field
+from supabase import create_client
 
-# ルーターを読み込む
+from app.dep.auth import get_current_user
 from app.routers import trips
 
 load_dotenv()
@@ -20,17 +19,35 @@ sb = create_client(
     os.environ["SUPABASE_SERVICE_ROLE_KEY"],
 )
 
+# trips router に sb を渡す（ルーター側で import せず使えるようにする）
+trips.set_supabase_client(sb)
+
 # ルーター登録
 app.include_router(trips.router)
 
 
-# ===== Health Check =====
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 
-# ===== SwaggerにBearer入力を出す設定 =====
+# ===== Trips: create (owner: saito) =====
+class TripCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/trips")
+def create_trip(payload: TripCreate, user=Depends(get_current_user)):
+    user_id = user["id"]
+
+    res = sb.table("trips").insert({"user_id": user_id, "title": payload.title}).execute()
+    if not res.data:
+        raise HTTPException(status_code=500, detail="Insert failed")
+
+    return res.data[0]
+# ===== End Trips: create =====
+
+
 def custom_openapi():
     if app.openapi_schema:
         return app.openapi_schema
@@ -48,7 +65,6 @@ def custom_openapi():
         "scheme": "bearer",
         "bearerFormat": "JWT",
     }
-
     openapi_schema["security"] = [{"bearerAuth": []}]
 
     app.openapi_schema = openapi_schema

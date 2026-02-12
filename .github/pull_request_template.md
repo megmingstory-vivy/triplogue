@@ -15,11 +15,9 @@
 ## 3. 関連Issue
 
 <!--
-Closes #123 : マージ時にIssueを自動でClose
-Refs  #123 : 関連づけのみ
-
--Closes を使うのは「このPRでIssueが完了すると言い切れる」時だけ。
--迷ったら Refs にしてください。
+- Closes #イシュー番号 : マージ時にIssueを自動で閉じる
+  - Closes を使うのは「このPRでIssueが完了すると言い切れる」時だけ。
+- Related to #issue番号 : 閉じないが関連付けだけする
 -->
 
 ## 4. 対応内容

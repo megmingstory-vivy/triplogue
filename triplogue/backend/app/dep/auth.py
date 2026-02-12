@@ -1,8 +1,9 @@
 #authファイルには共通の認証Dependency（get_current_user）をかく
 #（APIにきたリクエストが”ログイン済みの人かどうかを確認してユーザー情報を返す共通部品）
 
-import os
 import logging
+import os
+
 from fastapi import Header, HTTPException, status
 from supabase import create_client
 

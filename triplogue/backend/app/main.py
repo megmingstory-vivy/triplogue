@@ -1,26 +1,25 @@
-from dotenv import load_dotenv
-load_dotenv()
-
 import os
 
-from fastapi import FastAPI, HTTPException, Header, Depends
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel, Field
 from supabase import create_client
-from fastapi.openapi.utils import get_openapi
+
 from app.dep.auth import get_current_user
 
+load_dotenv()
 
 app = FastAPI()
 
 # Supabase（サーバ専用キー）
-sb = create_client(
-    os.environ["SUPABASE_URL"], 
-    os.environ["SUPABASE_SERVICE_ROLE_KEY"]
-    )
+sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
 
 class TripCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
@@ -31,13 +30,16 @@ class TripCreate(BaseModel):
 def create_trip(payload: TripCreate, user=Depends(get_current_user)):
     user_id = user["id"]
 
-    res = sb.table("trips").insert({"user_id": user_id, "title": payload.title}).execute()
+    res = (
+        sb.table("trips").insert({"user_id": user_id, "title": payload.title}).execute()
+    )
     if not res.data:
         raise HTTPException(status_code=500, detail="Insert failed")
-    
-    return res.data[0]
-# ===== End Trips: create =====
 
+    return res.data[0]
+
+
+# ===== End Trips: create =====
 
 
 def custom_openapi():
@@ -65,5 +67,5 @@ def custom_openapi():
     app.openapi_schema = openapi_schema
     return app.openapi_schema
 
-app.openapi = custom_openapi
 
+app.openapi = custom_openapi

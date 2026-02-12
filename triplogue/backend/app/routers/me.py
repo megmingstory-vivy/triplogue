@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+
 from app.dep.auth import get_current_user
 
 router = APIRouter(prefix="/api", tags=["Auth"])

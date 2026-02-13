@@ -4,6 +4,9 @@
 import logging
 import os
 
+# さいとみ下記2行追加
+from dotenv import load_dotenv
+load_dotenv()
 from fastapi import Header, HTTPException, status
 from supabase import create_client
 

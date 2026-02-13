@@ -1,152 +1,123 @@
 # TeamB_Triplogue
 
-<br>
+Triplogue は、旅の写真・位置情報・メモをもとに
 
-## 起動手順
+文章として旅を再構成する Web アプリケーションです。
 
-本プロジェクトは フロントエンド（Node.js） と
-バックエンド（Docker / API） で構成されています。
+## 必要環境
 
-### 必要なもの
-
-- Node.js（推奨: v18 以上）
+- Node.js v18+
 - npm
 - Docker / Docker Compose
+- Python 3.9+（pre-commit 用）
 
 <br>
 
-## フロントエンド起動手順
+# セットアップ
 
-1. ディレクトリ移動
+## 1. リポジトリ取得
+
+```bash
+gitclone <repository-url>cd TeamB_Triplogue
+```
+
+<br>
+
+# Frontend 起動
 
 ```bash
 cd frontend
-```
-
-2. 依存関係のインストール（初回のみ）
-
-```bash
 npm install
 ```
 
-3. 環境変数の設定
+### 環境変数
 
-frontend/.env.local を作成します。
+`frontend/.env.local`
 
-```bash
-touch .env.local
 ```
-
-中身↓
-
-```bash
-NEXT_PUBLIC_SUPABASE_URL = Project URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY = Publishable key
-```
-
-<br>
-
-## API の接続先
-
+NEXT_PUBLIC_SUPABASE_URL=Project URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY=Publishable key
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+```
 
-1. 起動
+### 起動
 
 ```bash
 npm run dev
 ```
 
-2. 動作確認
-   ブラウザで以下にアクセスしてください。<br>
-   http://localhost:3000/
+→ [http://localhost:3000](http://localhost:3000/)
 
 <br>
 
-## バックエンド起動手順
-
-1. ディレクトリ移動
+# Backend 起動
 
 ```bash
 cd backend
 ```
 
-2. Docker 起動（初回はビルドあり）
+### 環境変数
+
+`backend/.env`
+
+```
+SUPABASE_URL=Project URL
+SUPABASE_SERVICE_ROLE_KEY=Secret key
+SUPABASE_ANON_KEY=ANON_KEY
+```
+
+### 起動
 
 ```bash
 docker compose up --build
 ```
 
-3. 動作確認
-
-- API ドキュメント（Swagger）<br>
-  http://localhost:8000/docs
-
-- ヘルスチェック<br>
-  http://localhost:8000/health
+→ http://localhost:8000/docs
 
 <br>
 
-4. 環境変数の設定
+# Code Quality
 
-backend/.env を作成します。
+本プロジェクトでは Ruff + pre-commit を使用しています。
+
+### 初回のみ
+
+Mac:
 
 ```bash
-touch .env
+python3 -m pip install pre-commit
+python3 -m pre_commit install
 ```
 
-中身↓
+Windows:
 
-```bash
-SUPABASE_URL = Project URL
-SUPABASE_SERVICE_ROLE_KEY = Secret keys
+```powershell
+py-m pip install pre-commit
+py-m pre_commit install
 ```
 
-### 注意事項
+以降は通常通り `git commit` するだけで自動チェックされます。
 
-- フロントエンドは バックエンドが起動していないと API 通信に失敗します<br>
-  → 先にバックエンドを起動することを推奨します
+<br>
 
-- Docker が起動していない場合、バックエンドは立ち上がりません
+# ブランチ命名規則
 
-- ポート競合がある場合は以下を確認してください
-  - フロントエンド: 3000
-
-  - バックエンド: 8000
-
-### 停止方法
-
-フロントエンド / バックエンド共通
-
-```bash
-Ctrl + C
+```
+<type>/<verb-kebab-case>
 ```
 
-Docker コンテナを完全に停止したい場合：
+例:
 
-```bash
-docker compose down
+```
+feature/login-page
+fix/signup-error
+chore/add-ruff
 ```
 
 <br>
 
-### Supabase からキーを取得する手順
+## 注意
 
-1. Supabase にログインして、対象プロジェクトを開く。
-   https://supabase.com/dashboard/project/orhizmeassjmekdochze
-
-2. Project URL をコピーする
-
-- Project Settings → Date API
-- Project URL をコピー
-
-3. API Keys 画面を開く
-
-- Project Settings → API Keys
-- Publishable key をコピー
-- Secret keys をコピー
-
-## DB
-
-- DB変更は supabase/migrations にSQLを追加する
-- Studioは閲覧専用
-- GUIで変更しない
+- `.env` は Git 管理されません
+- DB変更は `supabase/migrations` に追加すること
+- Supabase Studio から直接変更しない

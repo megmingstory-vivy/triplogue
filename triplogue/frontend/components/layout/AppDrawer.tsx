@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 type Props = {
   open: boolean; // ドロワーが開いているか閉じているか、外から状態をもらう
@@ -22,7 +23,14 @@ export default function AppDrawer({ open, onClose }: Props) {
         <div className="p-4 font-semibold border-b">Triplogue</div>
 
         <nav className="p-4 space-y-4 text-sm">
-          <div className="cursor-pointer hover:opacity-70">旅一覧</div>
+          {/* onClick={onClose} を付けて、遷移と同時にドロワーを閉じる */}
+          <Link
+            href="/trips"
+            className="cursor-pointer hover:opacity-70 block"
+            onClick={onClose}
+          >
+            旅一覧
+          </Link>
 
           <div className="cursor-pointer hover:opacity-70">プラン・支払い</div>
 

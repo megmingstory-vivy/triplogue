@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from supabase import create_client
 
 from app.dep.auth import get_current_user
-from app.routers import pins, trips
+from app.routers import pins, trip_pins, trips
 from app.routers.me import router as me_router
 
 load_dotenv()
@@ -27,9 +27,10 @@ trips.set_supabase_client(sb)
 # pins.set_supabase_client(sb)
 
 # ルーター登録
-app.include_router(pins.router)
+app.include_router(trip_pins.router)
 app.include_router(me_router)
 app.include_router(trips.router)
+app.include_router(pins.router)
 
 
 @app.get("/health")

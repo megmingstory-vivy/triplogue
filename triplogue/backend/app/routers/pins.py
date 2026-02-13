@@ -1,4 +1,4 @@
-#pins router に “Supabase接続 + 本物のINSERT” を入れた形
+# pins router に “Supabase接続 + 本物のINSERT” を入れた形
 
 # ===== pins router（RLS ON対応・JWT付きSupabaseクライアント版） =====
 
@@ -40,6 +40,7 @@ class PinCreate(BaseModel):
 # =========================================
 # Utility関数
 # =========================================
+
 
 def _parse_ts(v: Any) -> Optional[datetime]:
     """Supabaseから返るISO文字列をdatetimeに変換"""
@@ -92,7 +93,7 @@ def _supabase_with_jwt(jwt: str):
     # ★このバージョンのsupabase-pyは options(dict) を create_client に渡せないので
     # ★生成後にヘッダーを差し込む
     try:
-        sb.postgrest.auth(jwt)   # postgrest に Authorization: Bearer <jwt> を付ける
+        sb.postgrest.auth(jwt)  # postgrest に Authorization: Bearer <jwt> を付ける
     except Exception:
         # バージョン差で auth() が無い場合の保険（後でログ見て分岐する）
         pass
@@ -236,7 +237,6 @@ async def list_pins(
         oa = _parse_ts(r.get("occurred_at"))
         ca = _parse_ts(r.get("created_at"))
 
-
         # 1) order_indexあり → 先頭グループ
         if oi is not None:
             return (0, oi)
@@ -246,10 +246,7 @@ async def list_pins(
             return (1, oa)
 
         # 3) それ以外 → 末尾グループ　プラスcreated_at が万一 None のときだけ最下位に落とす保険
-        return (
-            2, 
-            ca if ca is not None else datetime.max.replace(tzinfo=timezone.utc)
-        )
+        return (2, ca if ca is not None else datetime.max.replace(tzinfo=timezone.utc))
 
     rows.sort(key=sort_key)
     return rows

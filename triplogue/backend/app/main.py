@@ -7,18 +7,29 @@ from pydantic import BaseModel, Field
 from supabase import create_client
 
 from app.dep.auth import get_current_user
-from app.routers import pins
+from app.routers import pins, trips
 from app.routers.me import router as me_router
 
 load_dotenv()
 
 app = FastAPI()
 
-# 必ずapp = FastAPI()でアプリ作成してから作動
+# Supabase（サーバ専用キー）
+sb = create_client(
+    os.environ["SUPABASE_URL"],
+    os.environ["SUPABASE_SERVICE_ROLE_KEY"],
+)
+
+# trips router に sb を渡す
+trips.set_supabase_client(sb)
+
+# pins も sb が必要なら pins 側にも set 関数を用意してここで呼ぶ
+# pins.set_supabase_client(sb)
+
+# ルーター登録
 app.include_router(pins.router)
 app.include_router(me_router)
-# Supabase（サーバ専用キー）
-sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+app.include_router(trips.router)
 
 
 @app.get("/health")
@@ -30,7 +41,6 @@ class TripCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
 
-# ===== Trips: create (owner: saito) =====
 @app.post("/api/trips")
 def create_trip(payload: TripCreate, user=Depends(get_current_user)):
     user_id = user["id"]
@@ -44,9 +54,6 @@ def create_trip(payload: TripCreate, user=Depends(get_current_user)):
     return res.data[0]
 
 
-# ===== End Trips: create =====
-
-
 def custom_openapi():
     if app.openapi_schema:
         return app.openapi_schema
@@ -58,15 +65,12 @@ def custom_openapi():
         routes=app.routes,
     )
 
-    # 🔒 SwaggerのAuthorizeを出すための定義
     openapi_schema.setdefault("components", {}).setdefault("securitySchemes", {})
     openapi_schema["components"]["securitySchemes"]["bearerAuth"] = {
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
     }
-
-    # 全APIにデフォルトでBearerを適用（必要なら後で外せる）
     openapi_schema["security"] = [{"bearerAuth": []}]
 
     app.openapi_schema = openapi_schema

@@ -8,7 +8,7 @@ from supabase import create_client
 
 from app.dep.auth import get_current_user
 from app.routers import trips
-from app.routers.me import router as me_router  # ← 追加 
+from app.routers.me import router as me_router  # ← 追加
 
 load_dotenv()
 
@@ -27,6 +27,7 @@ trips.set_supabase_client(sb)
 app.include_router(trips.router)
 app.include_router(me_router)
 
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -41,11 +42,15 @@ class TripCreate(BaseModel):
 def create_trip(payload: TripCreate, user=Depends(get_current_user)):
     user_id = user["id"]
 
-    res = sb.table("trips").insert({"user_id": user_id, "title": payload.title}).execute()
+    res = (
+        sb.table("trips").insert({"user_id": user_id, "title": payload.title}).execute()
+    )
     if not res.data:
         raise HTTPException(status_code=500, detail="Insert failed")
 
     return res.data[0]
+
+
 # ===== End Trips: create =====
 
 

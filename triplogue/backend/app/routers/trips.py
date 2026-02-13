@@ -16,7 +16,9 @@ def set_supabase_client(sb):
 
 def _require_sb():
     if _sb is None:
-        raise RuntimeError("Supabase client is not set. Call trips.set_supabase_client(sb) in main.py")
+        raise RuntimeError(
+            "Supabase client is not set. Call trips.set_supabase_client(sb) in main.py"
+        )
     return _sb
 
 
@@ -38,7 +40,7 @@ def get_user_id_from_bearer(authorization: str | None) -> str:
 
 
 def current_user_id(
-    authorization: str | None = Header(default=None, alias="Authorization")
+    authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> str:
     return get_user_id_from_bearer(authorization)
 
@@ -91,7 +93,9 @@ def subscription_is_active(user_id: str) -> bool:
     return False
 
 
-def compute_cta(status: str, has_generated_text: bool, has_updates: bool) -> Optional[str]:
+def compute_cta(
+    status: str, has_generated_text: bool, has_updates: bool
+) -> Optional[str]:
     if status == "active":
         return "記録する"
     if status == "archived" and not has_generated_text:
@@ -103,7 +107,9 @@ def compute_cta(status: str, has_generated_text: bool, has_updates: bool) -> Opt
     return None
 
 
-def has_updates_since_generated(generated_at: Optional[str], last_material_at: Optional[str]) -> bool:
+def has_updates_since_generated(
+    generated_at: Optional[str], last_material_at: Optional[str]
+) -> bool:
     if not generated_at or not last_material_at:
         return False
     return last_material_at > generated_at
@@ -113,7 +119,9 @@ def fetch_trip_owned(trip_id: str, user_id: str):
     sb = _require_sb()
     res = (
         sb.table("trips")
-        .select("id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable")
+        .select(
+            "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
+        )
         .eq("id", trip_id)
         .limit(1)
         .execute()
@@ -136,7 +144,9 @@ def list_trips(user_id: str = Depends(current_user_id)):
 
     res = (
         sb.table("trips")
-        .select("id,status,title,generated_text,generated_at,last_material_at,is_free_readable")
+        .select(
+            "id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
+        )
         .eq("user_id", user_id)
         .execute()
     )
@@ -150,7 +160,11 @@ def list_trips(user_id: str = Depends(current_user_id)):
         has_updates = has_updates_since_generated(generated_at, last_material_at)
 
         cta = compute_cta(r["status"], has_generated_text, has_updates)
-        badge = "更新あり" if (r["status"] == "archived" and has_generated_text and has_updates) else None
+        badge = (
+            "更新あり"
+            if (r["status"] == "archived" and has_generated_text and has_updates)
+            else None
+        )
         is_locked = not (r.get("is_free_readable", False) or sub_active)
 
         trips.append(
@@ -198,7 +212,9 @@ def get_trip(trip_id: str, user_id: str = Depends(current_user_id)):
 # PATCH /api/trips/{trip_id}（title更新だけ）
 # ----------------------------
 @router.patch("/trips/{trip_id}", response_model=TripPatchResponse)
-def patch_trip(trip_id: str, body: TripPatchRequest, user_id: str = Depends(current_user_id)):
+def patch_trip(
+    trip_id: str, body: TripPatchRequest, user_id: str = Depends(current_user_id)
+):
     sb = _require_sb()
     _ = fetch_trip_owned(trip_id, user_id)
 
@@ -236,7 +252,9 @@ def archive_trip(trip_id: str, user_id: str = Depends(current_user_id)):
     r0 = fetch_trip_owned(trip_id, user_id)
 
     if r0["status"] != "archived":
-        upd = sb.table("trips").update({"status": "archived"}).eq("id", trip_id).execute()
+        upd = (
+            sb.table("trips").update({"status": "archived"}).eq("id", trip_id).execute()
+        )
         if not upd.data:
             raise HTTPException(status_code=500, detail="Archive failed")
 

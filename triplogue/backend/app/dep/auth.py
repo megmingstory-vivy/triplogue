@@ -4,8 +4,12 @@
 import logging
 import os
 
+# load_dotenv関係さいとみ下記2行追加
+from dotenv import load_dotenv
 from fastapi import Header, HTTPException, status
 from supabase import create_client
+
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 

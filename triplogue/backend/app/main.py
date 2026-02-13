@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from supabase import create_client
 
 from app.dep.auth import get_current_user
+from app.routers.me import router as me_router
 from app.routers import pins
 
 
@@ -16,7 +17,7 @@ app = FastAPI()
 
 # 必ずapp = FastAPI()でアプリ作成してから作動
 app.include_router(pins.router)
-
+app.include_router(me_router)
 # Supabase（サーバ専用キー）
 sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
 

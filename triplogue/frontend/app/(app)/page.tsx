@@ -1,10 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import Toast from "@/components/ui/Toast";
 
 export default function HomePage() {
   // 仮: あとでAPI接続に置き換える
-  const hasActiveTrip = true;
+  const [hasActiveTrip, setHasActiveTrip] = useState(false);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastVisible, setToastVisible] = useState(false);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    setToastVisible(true);
+  };
 
   return (
     <div className="p-4 space-y-6">
@@ -15,12 +24,30 @@ export default function HomePage() {
         </p>
       </header>
 
-      {hasActiveTrip ? <ActiveTrip /> : <EmptyState />}
+      {/*--- 状態でUIを丸ごと入れ替えるスイッチ ---*/}
+      {/* {hasActiveTrip ? (A) : (B)} */}
+      {/* もし hasActiveTrip が true なら A を表示。そうでなければ B を表示 */}
+      {hasActiveTrip ? (
+        <ActiveTrip />
+      ) : (
+        <EmptyState
+          onStartTrip={() => {
+            setHasActiveTrip(true);
+            showToast("旅を開始しました");
+          }}
+        />
+      )}
+
+      <Toast
+        message={toastMessage}
+        visible={toastVisible}
+        onClose={() => setToastVisible(false)}
+      />
     </div>
   );
 }
 
-function EmptyState() {
+function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border bg-white p-6">
@@ -32,7 +59,7 @@ function EmptyState() {
 
       <button
         type="button"
-        onClick={() => alert("新しい旅の作成（未実装）")}
+        onClick={onStartTrip}
         className="h-12 w-full rounded-2xl bg-black text-white text-sm font-medium"
       >
         ＋ 新しい旅をはじめる

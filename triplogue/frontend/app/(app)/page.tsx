@@ -1,8 +1,86 @@
-export default function Home() {
+"use client";
+
+import Link from "next/link";
+
+export default function HomePage() {
+  // 仮: あとでAPI接続に置き換える
+  const hasActiveTrip = true;
+
   return (
-    <main style={{ padding: 24 }}>
-      <h1>Home</h1>
-      <p>Rendered ✅</p>
-    </main>
+    <div className="p-4 space-y-6">
+      <header className="space-y-1">
+        <h2 className="text-lg font-semibold">記録</h2>
+        <p className="text-sm text-gray-500">
+          旅の途中で残したいものを、静かに積み上げる
+        </p>
+      </header>
+
+      {hasActiveTrip ? <ActiveTrip /> : <EmptyState />}
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border bg-white p-6">
+        <div className="text-base font-semibold">進行中の旅がありません</div>
+        <p className="mt-2 text-sm text-gray-500">
+          新しい旅をはじめると、記録ができます
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => alert("新しい旅の作成（未実装）")}
+        className="h-12 w-full rounded-2xl bg-black text-white text-sm font-medium"
+      >
+        ＋ 新しい旅をはじめる
+      </button>
+
+      <Link
+        href="/trips"
+        className="text-sm text-gray-600 underline underline-offset-4 inline-block"
+      >
+        過去の旅を見る
+      </Link>
+    </div>
+  );
+}
+
+function ActiveTrip() {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border bg-white p-4">
+        <div className="text-sm text-gray-500">現在の旅</div>
+        <div className="mt-1 text-base font-semibold">鎌倉旅行</div>
+        <div className="mt-2 text-xs text-gray-500">最終更新: 2時間前</div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => alert("現在地にピン（未実装）")}
+          className="h-12 rounded-2xl bg-black text-white text-sm font-medium"
+        >
+          ＋ 現在地にピン
+        </button>
+
+        <button
+          type="button"
+          onClick={() => alert("写真を取り込む（未実装）")}
+          className="h-12 rounded-2xl border text-sm font-medium"
+        >
+          ＋ 写真を取り込む
+        </button>
+      </div>
+
+      <Link
+        href="/trips"
+        className="text-sm text-gray-600 underline underline-offset-4 inline-block"
+      >
+        過去の旅を見る
+      </Link>
+    </div>
   );
 }

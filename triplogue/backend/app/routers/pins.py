@@ -4,12 +4,11 @@
 
 import os
 from datetime import datetime, timezone
-from typing import Optional, Any
+from typing import Any, Optional
 
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 from supabase import create_client
-
 
 # =========================================
 # Router設定
@@ -163,9 +162,9 @@ async def create_pin(
     sb = _supabase_with_jwt(jwt)
 
     # -----------------------------
-    # order_index 自動採番
+    # order_index 自動採番これは必要なし（payload に order_index を入れてないなら、計算自体が不要）
     # -----------------------------
-    order_index = _next_order_index(sb, trip_id)
+    # order_index = _next_order_index(sb, trip_id)
 
     # -----------------------------
     # day_index / time_bucket 自動算出

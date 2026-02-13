@@ -8,11 +8,12 @@ from supabase import create_client
 
 from app.dep.auth import get_current_user
 from app.routers import trips
+from app.routers.me import router as me_router  # ← 追加 
 
 load_dotenv()
 
 app = FastAPI()
-app.include_router(me_router)
+
 # Supabase（サーバ専用キー）
 sb = create_client(
     os.environ["SUPABASE_URL"],
@@ -24,7 +25,7 @@ trips.set_supabase_client(sb)
 
 # ルーター登録
 app.include_router(trips.router)
-
+app.include_router(me_router)
 
 @app.get("/health")
 def health():

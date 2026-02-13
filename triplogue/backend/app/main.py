@@ -12,7 +12,7 @@ from app.routers import trips
 load_dotenv()
 
 app = FastAPI()
-
+app.include_router(me_router)
 # Supabase（サーバ専用キー）
 sb = create_client(
     os.environ["SUPABASE_URL"],

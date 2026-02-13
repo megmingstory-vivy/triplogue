@@ -8,7 +8,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase/client"; // Supabase認証APIを使う
+import { getSupabaseClient } from "@/lib/supabase/client"; // Supabase認証APIを使う
 
 export default function SignupPage() {
   const router = useRouter();
@@ -26,6 +26,12 @@ export default function SignupPage() {
     setError(null);
     setMessage(null);
     setLoading(true);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setError("環境変数（Supabase URL/KEY）が設定されていません。");
+      return;
+    }
 
     // Supabase に登録を依頼「この email と password でユーザーを作ってください」
     try {

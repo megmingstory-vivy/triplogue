@@ -7,8 +7,8 @@ from pydantic import BaseModel, Field
 from supabase import create_client
 
 from app.dep.auth import get_current_user
-from app.routers import trips
-from app.routers.me import router as me_router  # ← 追加
+from app.routers import pins, trips
+from app.routers.me import router as me_router
 
 load_dotenv()
 
@@ -20,12 +20,16 @@ sb = create_client(
     os.environ["SUPABASE_SERVICE_ROLE_KEY"],
 )
 
-# trips router に sb を渡す（ルーター側で import せず使えるようにする）
+# trips router に sb を渡す
 trips.set_supabase_client(sb)
 
+# pins も sb が必要なら pins 側にも set 関数を用意してここで呼ぶ
+# pins.set_supabase_client(sb)
+
 # ルーター登録
-app.include_router(trips.router)
+app.include_router(pins.router)
 app.include_router(me_router)
+app.include_router(trips.router)
 
 
 @app.get("/health")
@@ -33,7 +37,6 @@ def health():
     return {"status": "ok"}
 
 
-# ===== Trips: create (owner: saito) =====
 class TripCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
@@ -49,9 +52,6 @@ def create_trip(payload: TripCreate, user=Depends(get_current_user)):
         raise HTTPException(status_code=500, detail="Insert failed")
 
     return res.data[0]
-
-
-# ===== End Trips: create =====
 
 
 def custom_openapi():

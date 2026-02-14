@@ -1,5 +1,6 @@
 // components/ui/Button.tsx
-// 共通 Button(デザインのみ担当)
+//----- 共通 Buttonデザイン -----//
+
 type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost";
 };

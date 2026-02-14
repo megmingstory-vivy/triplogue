@@ -7,6 +7,9 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import (
+    jsonable_encoder,  # Supabaseに送る前は必ずJSON化できる形にする
+)
 from pydantic import BaseModel, Field
 from supabase import create_client
 
@@ -60,7 +63,14 @@ def update_pin(pin_id: str, body: PinUpdate, user=Depends(get_current_user)):
 
     # ③ updated_at を手動更新（安全）
     patch["updated_at"] = datetime.now(timezone.utc)
+    patch = jsonable_encoder(patch)
+    # ↑ここでdatetime→文字列に変換される(upabaseに送る前はJSON化できる形にする)
+    #  でないとテスト失敗した
 
     update_res = sb.table("pins").update(patch).eq("id", pin_id).execute()
 
-    return update_res.data
+    row = (update_res.data or [None])[0]
+    if not row:
+        raise HTTPException(status_code=500, detail="Update failed")
+
+    return jsonable_encoder(row)  # 返す前もJSON化する

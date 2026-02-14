@@ -21,7 +21,7 @@ function statusLabel(status: string) {
 
 export default function TripsPage() {
   return (
-    <div className="p-4 space-y-6">
+    <div className="p-4 space-y-6 bg-zinc-50">
       <header>
         <h2 className="text-lg font-semibold">旅一覧</h2>
         <p className="text-sm text-gray-500">これまでの旅の記録</p>

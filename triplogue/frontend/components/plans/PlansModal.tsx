@@ -47,24 +47,38 @@ export default function PlansModal({
         className="absolute inset-0"
       />
 
-      <div className="relative w-full max-w-[420px] rounded-3xl bg-zinc-50 px-8 py-10 shadow-sm">
+      <div className="relative w-full max-w-[420px] rounded-3xl bg-white px-8 pt-10 pb-5 shadow-sm">
         <div className="space-y-6 text-center">
-          <h2 className="text-[16px] leading-[1.8] text-zinc-900">{title}</h2>
+          <h2 className="text-[16px] leading-[1.8] text-zinc-900">
+            {title ?? "この体験を続けますか？"}
+          </h2>
 
-          {description && (
-            <div className="space-y-4 text-[15px] leading-[1.8] text-zinc-600">
-              {description}
+          <div className="space-y-4 text-[15px] leading-[1.8] text-zinc-600">
+            {description ?? (
+              <>
+                <p>
+                  Triplogueでは、旅の記録を
+                  <br />
+                  文章として読み返すことができます。
+                </p>
+                <p>文章は、何度でも生成できます。</p>
+              </>
+            )}
+          </div>
+
+          {/* 行動セクション */}
+          <div className="pt-6 border-t border-zinc-200/70">
+            <div className="text-[13px] text-zinc-500">
+              {priceLabel ?? "月額 ¥480"}
             </div>
-          )}
 
-          <div className="pt-2 text-[14px] text-zinc-500">{priceLabel}</div>
+            <div className="mt-6 space-y-3">
+              <Button onClick={onConfirm}>読む体験を続ける</Button>
 
-          <div className="pt-6 space-y-3">
-            <Button onClick={onConfirm}>読む体験を続ける</Button>
-
-            <Button variant="ghost" onClick={onClose}>
-              あとで考える
-            </Button>
+              <Button variant="ghost" onClick={onClose}>
+                あとで考える
+              </Button>
+            </div>
           </div>
         </div>
       </div>

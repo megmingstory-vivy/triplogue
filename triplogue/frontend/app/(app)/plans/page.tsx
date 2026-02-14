@@ -4,7 +4,7 @@ import PlansCtaClient from "@/components/plans/PlansCtaClient";
 
 export default function PlansPage() {
   return (
-    <div className="min-h-dvh bg-white text-zinc-900">
+    <div className="min-h-dvh bg-zinc-50 text-zinc-900">
       <main className="mx-auto max-w-[640px] px-6 pt-32 pb-20 text-center">
         <h1 className="text-[20px] leading-[1.8] text-zinc-900">
           旅を、文章として読む。

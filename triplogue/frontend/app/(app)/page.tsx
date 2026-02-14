@@ -4,9 +4,15 @@ import Link from "next/link";
 import { useState } from "react";
 import Toast from "@/components/ui/Toast";
 
+type Trip = {
+  id: string;
+  title: string | null;
+  updatedAt: string;
+};
+
 export default function HomePage() {
   // 仮: あとでAPI接続に置き換える
-  const [hasActiveTrip, setHasActiveTrip] = useState(false);
+  const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -25,14 +31,21 @@ export default function HomePage() {
       </header>
 
       {/*--- 状態でUIを丸ごと入れ替えるスイッチ ---*/}
-      {/* {hasActiveTrip ? (A) : (B)} */}
-      {/* もし hasActiveTrip が true なら A を表示。そうでなければ B を表示 */}
-      {hasActiveTrip ? (
-        <ActiveTrip />
+      {/* {currentTrip ? (A) : (B)} */}
+      {/* currentTrip が存在するなら A なければ B を表示*/}
+      {currentTrip ? (
+        <ActiveTrip trip={currentTrip} />
       ) : (
+        // 旅がないときだけ表示
         <EmptyState
           onStartTrip={() => {
-            setHasActiveTrip(true);
+            const newTrip: Trip = {
+              id: crypto.randomUUID(),
+              title: null,
+              updatedAt: new Date().toISOString(),
+            };
+
+            setCurrentTrip(newTrip);
             showToast("旅を開始しました");
           }}
         />
@@ -75,13 +88,15 @@ function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   );
 }
 
-function ActiveTrip() {
+function ActiveTrip({ trip }: { trip: Trip }) {
+  const title = trip.title ?? "旅 #n";
+
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border bg-white p-4">
         <div className="text-sm text-gray-500">現在の旅</div>
-        <div className="mt-1 text-base font-semibold">鎌倉旅行</div>
-        <div className="mt-2 text-xs text-gray-500">最終更新: 2時間前</div>
+        <div className="mt-1 text-base font-semibold">{title}</div>
+        <div className="mt-2 text-xs text-gray-500">最終更新: たった今</div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

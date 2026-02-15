@@ -1,3 +1,4 @@
+# app/main.py
 import os
 
 from dotenv import load_dotenv
@@ -7,8 +8,12 @@ from pydantic import BaseModel, Field
 from supabase import create_client
 
 from app.dep.auth import get_current_user
-from app.routers import pins, trip_pins, trips
+
+# ====== ★2/14追記: photos_import を読み込む（importだけならこの位置でOK） ======
+from app.routers import photos_import, pins, trip_pins, trips
 from app.routers.me import router as me_router
+
+# ============================================================================
 
 load_dotenv()
 
@@ -23,6 +28,10 @@ sb = create_client(
 # trips router に sb を渡す
 trips.set_supabase_client(sb)
 
+# ====== ★2/14追記: photos_import にも sb を渡す（sb定義の「後」に置く） ======
+photos_import.set_supabase_client(sb)
+# ============================================================================
+
 # pins も sb が必要なら pins 側にも set 関数を用意してここで呼ぶ
 # pins.set_supabase_client(sb)
 
@@ -31,6 +40,10 @@ app.include_router(trip_pins.router)
 app.include_router(me_router)
 app.include_router(trips.router)
 app.include_router(pins.router)
+
+# ====== ★2/14追記: photos_import の router 登録（app定義の「後」に置く） ======
+app.include_router(photos_import.router)
+# ============================================================================
 
 
 @app.get("/health")

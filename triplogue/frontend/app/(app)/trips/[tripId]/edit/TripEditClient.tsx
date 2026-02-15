@@ -8,22 +8,51 @@
 
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export default function TripEditClient({ tripId }: { tripId: string }) {
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
+  const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
 
   const dummyPins = [1, 2, 3];
+
+  //--- open/close 関数 ---//
+  // ?pinId=123 がURLにあれば → モーダルを開く
+  // pinId をURLに追加 → モーダルを開く
+  // pinId をURLから消す → モーダルを閉じる
+  const router = useRouter(); // push：履歴に残る（戻るで閉じられる）replace：閉じるときに履歴を汚さない
+  const pathname = usePathname(); // 今のパスを取得 例)/trips/abc/edit
+  const searchParams = useSearchParams(); // 現在のクエリパラメータを取得
+
+  const modalPinId = searchParams.get("pinId"); // URLに ?pinId=xxx があればその値を取る
+  //   ある → モーダル開く ない → モーダル閉じる
+
+  const openModal = (pinId: string) => {
+    const params = new URLSearchParams(searchParams.toString()); // 今のクエリをコピー
+    params.set("pinId", pinId); // pinId を追加（または上書き）
+    router.push(`${pathname}?${params.toString()}`, { scroll: false }); // URLを更新 URLは変わってもページはスクロールしない
+  };
+
+  //--- closeModal ---//
+  const closeModal = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("pinId"); // pinId を削除
+
+    const qs = params.toString(); // クエリが残っているか確認
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }); //replace:今の履歴を上書き push:新しい履歴が増える
+  };
+  //----------------------//
 
   const handleScroll = () => {
     const el = carouselRef.current;
     if (!el) return;
 
-    const scrollLeft = el.scrollLeft;
-    const width = el.clientWidth;
-    const index = Math.round(scrollLeft / width);
+    const scrollLeft = el.scrollLeft; // scrollLeft = 左端からどれだけスクロールしたか（px）
+    const width = el.clientWidth; // clientWidth = 表示領域の幅（px）
+    const index = Math.round(scrollLeft / width); // scrollLeft / width で「何画面ぶん移動したか」が出る
+    // Math.round の意味:小数を四捨五入して、一番近いページ番号にする。
 
     setCurrentIndex(index);
   };
@@ -78,9 +107,19 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
             onScroll={handleScroll}
             className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [-webkit-overflow-scrolling:touch]"
           >
+            {/* ・snap-x：横方向にスナップ */}
+            {/* ・snap-mandatory：スクロール後に必ずスナップ位置に吸着 */}
+            {/* ・-webkit-overflow-scrolling:touch：iOSでスクロールがヌルっとなる */}
+
             {dummyPins.map((n) => (
               <div key={n} className="w-full shrink-0 snap-center px-4 pb-2">
-                <div className="mx-auto max-w-[620px] rounded-2xl border border-zinc-200 bg-white p-3">
+                {/* w-full shrink-0：1枚が「画面幅ちょうど」、縮まない */}
+
+                <button
+                  type="button"
+                  onClick={() => openModal(String(n))} // 「このカードがクリックされたら、その番号をURLに入れてモーダルを開く」
+                  className="mx-auto block w-full max-w-[620px] rounded-2xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
+                >
                   <div className="mb-2 text-[12px] text-zinc-500">Day1 昼</div>
 
                   <div className="flex h-[160px] items-center justify-center rounded-xl bg-zinc-100 text-[12px] text-zinc-400">
@@ -95,7 +134,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
                       ひとこと…
                     </div>
                   </div>
-                </div>
+                </button>
               </div>
             ))}
           </div>
@@ -105,6 +144,45 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
           </div>
         </div>
       </section>
+
+      {/*----- モーダル -----*/}
+      {modalPinId && (
+        <div className="fixed inset-0 z-50">
+          {/* overlay */}
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/20"
+            onClick={closeModal}
+            aria-label="close"
+          />
+
+          {/* modal */}
+          <div className="absolute left-1/2 top-1/2 w-[92%] max-w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-4 shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="text-[13px] text-zinc-500">ピン</div>
+                <div className="mt-1 text-[15px] font-medium text-zinc-900">
+                  pinId: {modalPinId}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
+                onClick={closeModal}
+                aria-label="close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mt-4 text-[13px] text-zinc-600">
+              ここに「場所名 /
+              ひとこと」の入力や「位置を編集」「順番を変更」が入ります（次ステップ）。
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

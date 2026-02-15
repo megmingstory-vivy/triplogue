@@ -121,3 +121,20 @@ chore/add-ruff
 - `.env` は Git 管理されません
 - DB変更は `supabase/migrations` に追加すること
 - Supabase Studio から直接変更しない
+
+<br>
+
+## 🔍 Trip Read Page 確認用クエリ
+
+開発中は以下のURLクエリで状態を切り替えできます。
+
+| クエリ        | 意味             |
+| ------------- | ---------------- |
+| `?sub=1`      | 加入者モード     |
+| `?sub=0`      | 未加入モード     |
+| `?online=0`   | オフライン状態   |
+| `?exifless=1` | EXIFなし写真あり |
+
+例：
+
+/trips/abc?sub=1&exifless=1

@@ -10,7 +10,7 @@ from supabase import create_client
 from app.dep.auth import get_current_user
 
 # ====== ★2/14追記: photos_import を読み込む（importだけならこの位置でOK） ======
-from app.routers import photos_import, pins, trips
+from app.routers import photos_import, pins, trip_pins, trips
 from app.routers.me import router as me_router
 
 # ============================================================================
@@ -36,9 +36,10 @@ photos_import.set_supabase_client(sb)
 # pins.set_supabase_client(sb)
 
 # ルーター登録
-app.include_router(pins.router)
+app.include_router(trip_pins.router)
 app.include_router(me_router)
 app.include_router(trips.router)
+app.include_router(pins.router)
 
 # ====== ★2/14追記: photos_import の router 登録（app定義の「後」に置く） ======
 app.include_router(photos_import.router)

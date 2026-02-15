@@ -1,10 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import Toast from "@/components/ui/Toast";
+
+type Trip = {
+  id: string;
+  title: string | null;
+  updatedAt: string;
+};
 
 export default function HomePage() {
   // 仮: あとでAPI接続に置き換える
-  const hasActiveTrip = true;
+  const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastVisible, setToastVisible] = useState(false);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    setToastVisible(true);
+  };
 
   return (
     <div className="p-4 space-y-6">
@@ -15,12 +30,37 @@ export default function HomePage() {
         </p>
       </header>
 
-      {hasActiveTrip ? <ActiveTrip /> : <EmptyState />}
+      {/*--- 状態でUIを丸ごと入れ替えるスイッチ ---*/}
+      {/* {currentTrip ? (A) : (B)} */}
+      {/* currentTrip が存在するなら A なければ B を表示*/}
+      {currentTrip ? (
+        <ActiveTrip trip={currentTrip} />
+      ) : (
+        // 旅がないときだけ表示
+        <EmptyState
+          onStartTrip={() => {
+            const newTrip: Trip = {
+              id: crypto.randomUUID(),
+              title: null,
+              updatedAt: new Date().toISOString(),
+            };
+
+            setCurrentTrip(newTrip);
+            showToast("旅を開始しました");
+          }}
+        />
+      )}
+
+      <Toast
+        message={toastMessage}
+        visible={toastVisible}
+        onClose={() => setToastVisible(false)}
+      />
     </div>
   );
 }
 
-function EmptyState() {
+function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border bg-white p-6">
@@ -32,7 +72,7 @@ function EmptyState() {
 
       <button
         type="button"
-        onClick={() => alert("新しい旅の作成（未実装）")}
+        onClick={onStartTrip}
         className="h-12 w-full rounded-2xl bg-black text-white text-sm font-medium"
       >
         ＋ 新しい旅をはじめる
@@ -48,13 +88,15 @@ function EmptyState() {
   );
 }
 
-function ActiveTrip() {
+function ActiveTrip({ trip }: { trip: Trip }) {
+  const title = trip.title ?? "旅 #n";
+
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border bg-white p-4">
         <div className="text-sm text-gray-500">現在の旅</div>
-        <div className="mt-1 text-base font-semibold">鎌倉旅行</div>
-        <div className="mt-2 text-xs text-gray-500">最終更新: 2時間前</div>
+        <div className="mt-1 text-base font-semibold">{title}</div>
+        <div className="mt-2 text-xs text-gray-500">最終更新: たった今</div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

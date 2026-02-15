@@ -9,41 +9,82 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export default function TripEditClient({ tripId }: { tripId: string }) {
   const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
   const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
 
-  const dummyPins = [1, 2, 3];
+  // ダミーのデータ
+  const [pins, setPins] = useState<
+    {
+      id: string;
+      location_name: string | null;
+      one_liner: string | null;
+      photo_url: string | null;
+    }[]
+  >([
+    {
+      id: "1",
+      location_name: "海の見えるベンチ",
+      one_liner: "風が強かった",
+      photo_url: null,
+    },
+    {
+      id: "2",
+      location_name: null,
+      one_liner: null,
+      photo_url:
+        "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    },
+    {
+      id: "3",
+      location_name: "宿の部屋",
+      one_liner: "静かな夜",
+      photo_url: null,
+    },
+  ]);
 
-  //--- open/close 関数 ---//
-  // ?pinId=123 がURLにあれば → モーダルを開く
-  // pinId をURLに追加 → モーダルを開く
-  // pinId をURLから消す → モーダルを閉じる
-  const router = useRouter(); // push：履歴に残る（戻るで閉じられる）replace：閉じるときに履歴を汚さない
-  const pathname = usePathname(); // 今のパスを取得 例)/trips/abc/edit
-  const searchParams = useSearchParams(); // 現在のクエリパラメータを取得
+  //-------------------------//
+  //         モーダル          //
+  //-------------------------//
+  //----- URLクエリ系 -----//
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  const modalPinId = searchParams.get("pinId"); // URLに ?pinId=xxx があればその値を取る
-  //   ある → モーダル開く ない → モーダル閉じる
+  const modalPinId = searchParams.get("pinId"); // ← 先にこれ！
 
   const openModal = (pinId: string) => {
-    const params = new URLSearchParams(searchParams.toString()); // 今のクエリをコピー
-    params.set("pinId", pinId); // pinId を追加（または上書き）
-    router.push(`${pathname}?${params.toString()}`, { scroll: false }); // URLを更新 URLは変わってもページはスクロールしない
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("pinId", pinId);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  //--- closeModal ---//
   const closeModal = () => {
     const params = new URLSearchParams(searchParams.toString());
-    params.delete("pinId"); // pinId を削除
-
-    const qs = params.toString(); // クエリが残っているか確認
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }); //replace:今の履歴を上書き push:新しい履歴が増える
+    params.delete("pinId");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
-  //----------------------//
+
+  //--- モーダル編集用 state ---//
+  const activePin = pins.find((p) => p.id === modalPinId) ?? null;
+
+  const [editLocation, setEditLocation] = useState("");
+  const [editOneLiner, setEditOneLiner] = useState("");
+
+  // モーダルで開いているピンが変わったら、そのピンの値を入力欄に流し込む
+  useEffect(() => {
+    if (!modalPinId) return; // モーダルが開いていないなら何もしない
+    const p = pins.find((x) => x.id === modalPinId); // 今開いているピン」を探す
+    if (!p) return;
+    setEditLocation(p.location_name ?? "");
+    setEditOneLiner(p.one_liner ?? ""); // pins の中の値 → モーダルの入力欄 state にコピー
+  }, [modalPinId, pins]);
+
+  //----------------------------------
 
   const handleScroll = () => {
     const el = carouselRef.current;
@@ -111,19 +152,22 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
             {/* ・snap-mandatory：スクロール後に必ずスナップ位置に吸着 */}
             {/* ・-webkit-overflow-scrolling:touch：iOSでスクロールがヌルっとなる */}
 
-            {dummyPins.map((n) => (
-              <div key={n} className="w-full shrink-0 snap-center px-4 pb-2">
+            {pins.map((pin) => (
+              <div
+                key={pin.id}
+                className="w-full shrink-0 snap-center px-4 pb-2"
+              >
                 {/* w-full shrink-0：1枚が「画面幅ちょうど」、縮まない */}
 
                 <button
                   type="button"
-                  onClick={() => openModal(String(n))} // 「このカードがクリックされたら、その番号をURLに入れてモーダルを開く」
+                  onClick={() => openModal(String(pin.id))} // 「このカードがクリックされたら、その番号をURLに入れてモーダルを開く」
                   className="mx-auto block w-full max-w-[620px] rounded-2xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
                 >
                   <div className="mb-2 text-[12px] text-zinc-500">Day1 昼</div>
 
                   <div className="flex h-[160px] items-center justify-center rounded-xl bg-zinc-100 text-[12px] text-zinc-400">
-                    PHOTO #{n}
+                    PHOTO #{pin.id}
                   </div>
 
                   <div className="mt-3">
@@ -140,14 +184,14 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
           </div>
 
           <div className="mt-2 text-center text-[12px] text-zinc-400">
-            {currentIndex + 1} / {dummyPins.length}
+            {currentIndex + 1} / {pins.length}
           </div>
         </div>
       </section>
 
       {/*----- モーダル -----*/}
       {modalPinId && (
-        <div className="fixed inset-0 z-50">
+        <div className="fixed inset-0 z-50 ">
           {/* overlay */}
           <button
             type="button"
@@ -157,12 +201,17 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
           />
 
           {/* modal */}
-          <div className="absolute left-1/2 top-1/2 w-[92%] max-w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-4 shadow-lg">
+          <div className="absolute left-1/2 top-1/2 w-[92%] max-w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-4 shadow-lg max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-[13px] text-zinc-500">ピン</div>
-                <div className="mt-1 text-[15px] font-medium text-zinc-900">
-                  pinId: {modalPinId}
+                <div>
+                  <div className="text-[16px] font-medium text-zinc-900">
+                    {activePin?.location_name?.trim()
+                      ? activePin.location_name
+                      : "出来事"}
+                  </div>
+                  {/* day/time（いまは仮） */}
+                  <div className="mt-1 text-[12px] text-zinc-500">Day1　昼</div>
                 </div>
               </div>
 
@@ -176,9 +225,94 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
               </button>
             </div>
 
-            <div className="mt-4 text-[13px] text-zinc-600">
-              ここに「場所名 /
-              ひとこと」の入力や「位置を編集」「順番を変更」が入ります（次ステップ）。
+            {/*----- モーダルの中身 -----*/}
+            {/* space-y-4 → 子要素どうしを縦に4px（Tailwind基準で1rem）ずつ間隔を空ける */}
+            <div className="mt-4 space-y-4">
+              {/* photo */}
+              <div className="overflow-hidden rounded-xl bg-zinc-100">
+                <div className="relative aspect-[16/9] w-full">
+                  {activePin?.photo_url ? (
+                    <img
+                      src={activePin.photo_url}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-zinc-50">
+                      <div className="text-[11px] tracking-wide text-zinc-300">
+                        no photo
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 場所名 */}
+              <div>
+                <label className="block text-[12px] text-zinc-500">
+                  場所名
+                </label>
+                <input
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  type="text"
+                  placeholder="この場所をどう呼びますか？"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
+                />
+              </div>
+
+              {/* ひとこと */}
+              <div>
+                <label className="block text-[12px] text-zinc-500">
+                  ひとこと
+                </label>
+                <textarea
+                  value={editOneLiner}
+                  onChange={(e) => setEditOneLiner(e.target.value)}
+                  placeholder="未来の自分へのメモ"
+                  rows={4}
+                  className="mt-1 w-full resize-none rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
+                />
+              </div>
+
+              {/* actions */}
+              <div className="pt-1 space-y-2">
+                <button
+                  type="button"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
+                  onClick={() => alert("位置を編集（未実装）")}
+                >
+                  位置を編集
+                </button>
+
+                <button
+                  type="button"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
+                  onClick={() => alert("順番を変更（未実装）")}
+                >
+                  順番を変更
+                </button>
+              </div>
+
+              {/* save */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  className="w-full rounded-xl bg-zinc-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-zinc-800"
+                  onClick={() => {
+                    // TODO: API 保存に差し替え
+                    alert("保存（未実装）");
+                    // 保存したら閉じるのが自然
+                    // closeModal();
+                  }}
+                >
+                  保存
+                </button>
+
+                <p className="mt-2 text-center text-[11px] text-zinc-400">
+                  ここでの編集は、文章生成の素材になります
+                </p>
+              </div>
             </div>
           </div>
         </div>

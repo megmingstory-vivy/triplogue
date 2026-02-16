@@ -8,15 +8,10 @@
 
 "use client";
 
-import {
-  Plus,
-  X,
-  ChevronLeft,
-  ChevronRight,
-  ArrowLeftRight,
-} from "lucide-react";
-import { useRef, useState, useEffect } from "react";
+import { Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { useRef, useState, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Image from "next/image";
 
 // 並び替え用（「配列の中の2つの要素を入れ替える関数」）
 function swap<T>(arr: T[], i: number, j: number) {
@@ -25,10 +20,13 @@ function swap<T>(arr: T[], i: number, j: number) {
   return next;
 }
 
-export default function TripEditClient({ tripId }: { tripId: string }) {
+export default function TripEditClient({
+  tripId: _tripId,
+}: {
+  tripId: string;
+}) {
   const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
   const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
-  const [modalIndex, setModalIndex] = useState<number | null>(null); // 並び替え用
 
   // ダミーのデータ
   const [pins, setPins] = useState<
@@ -84,64 +82,66 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
-  //--- モーダル編集用 state ここから ---//
-  //  今モーダルで開いているピンの“中身”を取り出す
-  const activePin = modalIndex != null ? pins[modalIndex] : null;
-
-  const [editLocation, setEditLocation] = useState("");
-  const [editOneLiner, setEditOneLiner] = useState("");
-
-  // モーダルで開いているピンが変わったら、そのピンの値を入力欄に流し込む
-  useEffect(() => {
-    if (!modalPinId) return; // モーダルが開いていないなら何もしない
-    const p = pins.find((x) => x.id === modalPinId); // 今開いているピン」を探す
-    if (!p) return;
-    setEditLocation(p.location_name ?? "");
-    setEditOneLiner(p.one_liner ?? ""); // pins の中の値 → モーダルの入力欄 state にコピー
+  //--- モーダル編集用(modalIndex / activePin / editLocation / editOneLiner) ---//
+  // ===== モーダル表示中のpin（URL pinIdから導出） =====
+  const modalIndex = useMemo(() => {
+    if (!modalPinId) return null;
+    const idx = pins.findIndex((p) => p.id === modalPinId);
+    return idx >= 0 ? idx : null;
   }, [modalPinId, pins]);
 
-  // URL pinId から modalIndex を作る(並び替え用)
-  // →「URLで開いたpinが pins配列 の何番目か」が常に取れる。
-  useEffect(() => {
-    //modalPinId か pins が変わったら実行
-    if (!modalPinId) {
-      setModalIndex(null);
-      return;
-    }
-    const idx = pins.findIndex((p) => p.id === modalPinId); // findIndex:条件に一致する最初の要素の「位置」を返す
-    setModalIndex(idx >= 0 ? idx : null); // 見つからなければ -1が返される。
-  }, [modalPinId, pins]);
+  const activePin = useMemo(() => {
+    if (modalIndex == null) return null;
+    return pins[modalIndex] ?? null;
+  }, [modalIndex, pins]);
+
+  // ===== 編集フォームは「pinIdごとの下書き」を持つ（コピー用useEffect不要） =====
+  type Draft = { location_name?: string; one_liner?: string };
+  const [draftByPinId, setDraftByPinId] = useState<Record<string, Draft>>({});
+
+  const editLocation =
+    (modalPinId && draftByPinId[modalPinId]?.location_name) ??
+    activePin?.location_name ??
+    "";
+
+  const editOneLiner =
+    (modalPinId && draftByPinId[modalPinId]?.one_liner) ??
+    activePin?.one_liner ??
+    "";
+
+  const setDraft = (patch: Draft) => {
+    if (!modalPinId) return;
+    setDraftByPinId((prev) => ({
+      ...prev,
+      [modalPinId]: { ...prev[modalPinId], ...patch },
+    }));
+  };
 
   //-----------------------//
   //     「入れ替え」関数
   //-----------------------//
   const swapInModal = (dir: "prev" | "next") => {
-    setPins((prev) => {
-      const from = prev.findIndex((p) => p.id === modalPinId);
-      if (from < 0) return prev;
+    if (!modalPinId) return;
 
-      const to = dir === "prev" ? from - 1 : from + 1;
-      if (to < 0 || to >= prev.length) return prev;
+    const from = pins.findIndex((p) => p.id === modalPinId);
+    if (from < 0) return;
 
-      const next = swap(prev, from, to);
+    const to = dir === "prev" ? from - 1 : from + 1;
+    if (to < 0 || to >= pins.length) return;
 
-      // modalIndex を追従させる
-      setModalIndex(to);
+    // 配列だけ更新
+    setPins((prev) => swap(prev, from, to));
 
-      // URLの pinId はそのまま（編集対象は同じ pin を追いかける）
-      // ただし、履歴は増やさず同期しておくのが綺麗
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("pinId", modalPinId!);
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    // URLはそのまま（pinId固定）
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("pinId", modalPinId);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
 
-      // カルーセルも寄せる（モーダルで隠れてても「移動した感」）
-      requestAnimationFrame(() => {
-        const el = carouselRef.current;
-        if (!el) return;
-        el.scrollTo({ left: el.clientWidth * to, behavior: "smooth" });
-      });
-
-      return next;
+    // カルーセルを寄せる
+    requestAnimationFrame(() => {
+      const el = carouselRef.current;
+      if (!el) return;
+      el.scrollTo({ left: el.clientWidth * to, behavior: "smooth" });
     });
   };
 
@@ -298,10 +298,13 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
               <div className="overflow-hidden rounded-sm bg-zinc-100">
                 <div className="relative aspect-[16/9] w-full">
                   {activePin?.photo_url ? (
-                    <img
+                    <Image
                       src={activePin.photo_url}
                       alt=""
-                      className="h-full w-full object-cover"
+                      fill
+                      sizes="(max-width: 520px) 92vw, 520px"
+                      className="object-cover"
+                      priority={modalPinId != null}
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-zinc-50">
@@ -320,7 +323,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
                 </label>
                 <input
                   value={editLocation}
-                  onChange={(e) => setEditLocation(e.target.value)}
+                  onChange={(e) => setDraft({ location_name: e.target.value })}
                   type="text"
                   placeholder="この場所をどう呼びますか？"
                   className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
@@ -334,7 +337,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
                 </label>
                 <textarea
                   value={editOneLiner}
-                  onChange={(e) => setEditOneLiner(e.target.value)}
+                  onChange={(e) => setDraft({ one_liner: e.target.value })}
                   placeholder="未来の自分へのメモ"
                   rows={3}
                   className="mt-1 w-full resize-none rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"

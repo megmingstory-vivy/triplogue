@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ChevronRight, MapPinPlus, Plus, ImagePlus } from "lucide-react";
 import Toast from "@/components/ui/Toast";
+import Button from "@/components/ui/button";
 
 type Trip = {
   id: string;
@@ -22,40 +24,71 @@ export default function HomePage() {
   };
 
   return (
-    <div className="p-4 space-y-6">
-      <header className="space-y-1">
-        <h2 className="text-lg font-semibold">記録</h2>
-        <p className="text-sm text-gray-500">
-          旅の途中で残したいものを、静かに積み上げる
-        </p>
-      </header>
+    <main className="mx-auto min-h-dvh max-w-[680px] px-4 pb-10 lg:px-6">
+      {/* Header */}
+      {/* <header className="pt-6">
+        <div className="space-y-1">
+          <h1 className="text-[18px] font-semibold text-zinc-900">記録</h1>
+          <p className="text-[13px] text-zinc-500">
+            旅の途中で残したいものを、静かに積み上げる
+          </p>
+        </div>
+      </header> */}
 
       {/*--- 状態でUIを丸ごと入れ替えるスイッチ ---*/}
       {/* {currentTrip ? (A) : (B)} */}
       {/* currentTrip が存在するなら A なければ B を表示*/}
-      {currentTrip ? (
-        <ActiveTrip trip={currentTrip} />
-      ) : (
-        // 旅がないときだけ表示
-        <EmptyState
-          onStartTrip={() => {
-            const newTrip: Trip = {
-              id: crypto.randomUUID(),
-              title: null,
-              updatedAt: new Date().toISOString(),
-            };
+      <section className="mt-6">
+        {currentTrip ? (
+          <ActiveTrip trip={currentTrip} />
+        ) : (
+          // 旅がないときだけ表示
+          <EmptyState
+            onStartTrip={() => {
+              const newTrip: Trip = {
+                id: crypto.randomUUID(),
+                title: null,
+                updatedAt: new Date().toISOString(),
+              };
 
-            setCurrentTrip(newTrip);
-            showToast("旅を開始しました");
-          }}
-        />
-      )}
+              setCurrentTrip(newTrip);
+              showToast("旅を開始しました");
+            }}
+          />
+        )}
+      </section>
 
       <Toast
         message={toastMessage}
         visible={toastVisible}
         onClose={() => setToastVisible(false)}
       />
+    </main>
+  );
+}
+
+function SubLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group inline-flex items-center gap-1 text-[13px] text-zinc-500 hover:text-zinc-700"
+    >
+      {children}
+      <ChevronRight className="h-4 w-4 text-zinc-400 transition group-hover:text-zinc-600" />
+    </Link>
+  );
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      {children}
     </div>
   );
 }
@@ -63,27 +96,25 @@ export default function HomePage() {
 function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border bg-white p-6">
-        <div className="text-base font-semibold">進行中の旅がありません</div>
-        <p className="mt-2 text-sm text-gray-500">
+      <Card>
+        <div className="text-[15px] font-semibold text-zinc-900">
+          進行中の旅がありません
+        </div>
+        <p className="mt-2 text-[13px] text-zinc-500">
           新しい旅をはじめると、記録ができます
         </p>
+      </Card>
+
+      <Button type="button" onClick={onStartTrip}>
+        <span className="inline-flex items-center justify-center gap-2">
+          <Plus className="h-4 w-4" />
+          新しい旅をはじめる
+        </span>
+      </Button>
+
+      <div className="pt-1">
+        <SubLink href="/trips">過去の旅を見る</SubLink>
       </div>
-
-      <button
-        type="button"
-        onClick={onStartTrip}
-        className="h-12 w-full rounded-2xl bg-black text-white text-sm font-medium"
-      >
-        ＋ 新しい旅をはじめる
-      </button>
-
-      <Link
-        href="/trips"
-        className="text-sm text-gray-600 underline underline-offset-4 inline-block"
-      >
-        過去の旅を見る
-      </Link>
     </div>
   );
 }
@@ -93,36 +124,42 @@ function ActiveTrip({ trip }: { trip: Trip }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border bg-white p-4">
-        <div className="text-sm text-gray-500">現在の旅</div>
-        <div className="mt-1 text-base font-semibold">{title}</div>
-        <div className="mt-2 text-xs text-gray-500">最終更新: たった今</div>
-      </div>
+      <Card>
+        <div className="text-[12px] text-zinc-500">現在の旅</div>
+        <div className="mt-1 text-[15px] font-semibold text-zinc-900">
+          {title}
+        </div>
+        <div className="mt-2 text-[12px] text-zinc-500">最終更新: たった今</div>
+      </Card>
 
       <div className="grid grid-cols-2 gap-3">
-        <button
+        <Button
           type="button"
           onClick={() => alert("現在地にピン（未実装）")}
-          className="h-12 rounded-2xl bg-black text-white text-sm font-medium"
+          className="py-3"
         >
-          ＋ 現在地にピン
-        </button>
+          <span className="inline-flex items-center justify-center gap-2">
+            <MapPinPlus className="h-4 w-4" />
+            現在地にピン
+          </span>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => alert("写真を取り込む（未実装）")}
-          className="h-12 rounded-2xl border text-sm font-medium"
+          className="py-3"
         >
-          ＋ 写真を取り込む
-        </button>
+          <span className="inline-flex items-center justify-center gap-2">
+            <ImagePlus className="h-4 w-4" />
+            写真を取り込む
+          </span>
+        </Button>
       </div>
 
-      <Link
-        href="/trips"
-        className="text-sm text-gray-600 underline underline-offset-4 inline-block"
-      >
-        過去の旅を見る
-      </Link>
+      <div className="pt-1">
+        <SubLink href="/trips">過去の旅を見る</SubLink>
+      </div>
     </div>
   );
 }

@@ -69,7 +69,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const modalPinId = searchParams.get("pinId"); // ← 先にこれ！
+  const modalPinId = searchParams.get("pinId");
 
   const openModal = (pinId: string) => {
     const params = new URLSearchParams(searchParams.toString());

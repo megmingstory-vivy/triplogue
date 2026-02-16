@@ -1,0 +1,420 @@
+// TripEditClient.tsx（クライアントコンポーネント）
+//--- 役割：編集UI全部 ---//
+// ・カルーセル snap
+// ・mapPreviewPinId / activePinId
+// ・URLクエリでモーダル開閉
+// ・写真アップロード進捗
+// ・トースト
+
+"use client";
+
+import { Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { useRef, useState, useMemo } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Image from "next/image";
+
+// 並び替え用（「配列の中の2つの要素を入れ替える関数」）
+function swap<T>(arr: T[], i: number, j: number) {
+  const next = [...arr]; // 元の配列をコピー
+  [next[i], next[j]] = [next[j], next[i]]; // 分割代入:i番目とj番目を交換
+  return next;
+}
+
+export default function TripEditClient({
+  tripId: _tripId,
+}: {
+  tripId: string;
+}) {
+  const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
+  const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
+
+  // ダミーのデータ
+  const [pins, setPins] = useState<
+    {
+      id: string;
+      location_name: string | null;
+      one_liner: string | null;
+      photo_url: string | null;
+    }[]
+  >([
+    {
+      id: "1",
+      location_name: "海の見えるベンチ",
+      one_liner: "風が強かった",
+      photo_url: null,
+    },
+    {
+      id: "2",
+      location_name: null,
+      one_liner: null,
+      photo_url:
+        "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    },
+    {
+      id: "3",
+      location_name: "宿の部屋",
+      one_liner: "静かな夜",
+      photo_url: null,
+    },
+  ]);
+
+  //-------------------------//
+  //         モーダル
+  //-------------------------//
+
+  //----- URLクエリ系 -----//
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const modalPinId = searchParams.get("pinId");
+
+  const openModal = (pinId: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("pinId", pinId);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const closeModal = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("pinId");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  //--- モーダル編集用(modalIndex / activePin / editLocation / editOneLiner) ---//
+  // ===== モーダル表示中のpin（URL pinIdから導出） =====
+  const modalIndex = useMemo(() => {
+    if (!modalPinId) return null;
+    const idx = pins.findIndex((p) => p.id === modalPinId);
+    return idx >= 0 ? idx : null;
+  }, [modalPinId, pins]);
+
+  const activePin = useMemo(() => {
+    if (modalIndex == null) return null;
+    return pins[modalIndex] ?? null;
+  }, [modalIndex, pins]);
+
+  // ===== 編集フォームは「pinIdごとの下書き」を持つ（コピー用useEffect不要） =====
+  type Draft = { location_name?: string; one_liner?: string };
+  const [draftByPinId, setDraftByPinId] = useState<Record<string, Draft>>({});
+
+  const editLocation =
+    (modalPinId && draftByPinId[modalPinId]?.location_name) ??
+    activePin?.location_name ??
+    "";
+
+  const editOneLiner =
+    (modalPinId && draftByPinId[modalPinId]?.one_liner) ??
+    activePin?.one_liner ??
+    "";
+
+  const setDraft = (patch: Draft) => {
+    if (!modalPinId) return;
+    setDraftByPinId((prev) => ({
+      ...prev,
+      [modalPinId]: { ...prev[modalPinId], ...patch },
+    }));
+  };
+
+  //-----------------------//
+  //     「入れ替え」関数
+  //-----------------------//
+  const swapInModal = (dir: "prev" | "next") => {
+    if (!modalPinId) return;
+
+    const from = pins.findIndex((p) => p.id === modalPinId);
+    if (from < 0) return;
+
+    const to = dir === "prev" ? from - 1 : from + 1;
+    if (to < 0 || to >= pins.length) return;
+
+    // 配列だけ更新
+    setPins((prev) => swap(prev, from, to));
+
+    // URLはそのまま（pinId固定）
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("pinId", modalPinId);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+
+    // カルーセルを寄せる
+    requestAnimationFrame(() => {
+      const el = carouselRef.current;
+      if (!el) return;
+      el.scrollTo({ left: el.clientWidth * to, behavior: "smooth" });
+    });
+  };
+
+  //-----------------------//
+  //      カルーセル
+  //-----------------------//
+  const handleScroll = () => {
+    const el = carouselRef.current;
+    if (!el) return;
+
+    const scrollLeft = el.scrollLeft; // scrollLeft = 左端からどれだけスクロールしたか（px）
+    const width = el.clientWidth; // clientWidth = 表示領域の幅（px）
+    const index = Math.round(scrollLeft / width); // scrollLeft / width で「何画面ぶん移動したか」が出る
+    // Math.round の意味:小数を四捨五入して、一番近いページ番号にする。
+
+    setCurrentIndex(index);
+  };
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-[680px] px-4 pb-10 lg:px-6">
+      {/* Header */}
+      <header className="py-4">
+        <div className="flex items-center gap-2">
+          <h1 className="text-[16px] font-semibold text-zinc-900">旅詳細</h1>
+          <span className="rounded-full border border-zinc-200 bg-white px-2 py-[2px] text-[11px] text-zinc-500">
+            編集
+          </span>
+        </div>
+      </header>
+
+      {/* Map strip (placeholder) */}
+      <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
+        <div className="aspect-[16/6] w-full rounded-xl flex items-center justify-center text-[12px] text-zinc-400">
+          MAP（placeholder）
+        </div>
+      </section>
+
+      {/* Upload CTA (lucide) */}
+      <div className="mt-3">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-[13px] text-zinc-500 hover:text-zinc-700"
+          onClick={() => {
+            // TODO: 後で実装（Supabase upload）
+            alert("写真追加（未実装）");
+          }}
+        >
+          <Plus size={14} strokeWidth={2} />
+          写真を追加
+        </button>
+      </div>
+
+      {/*----- Pins list ここから -----*/}
+      <section className="mt-6">
+        <div className="mb-2 flex items-end justify-between">
+          <h2 className="text-[13px] font-medium text-zinc-800">ピン一覧</h2>
+        </div>
+
+        <div className="relative">
+          {/* fade */}
+          <div className="pointer-events-none absolute left-0 top-3 bottom-8 w-10 bg-gradient-to-r from-zinc-50 to-transparent" />
+          <div className="pointer-events-none absolute right-0 top-3 bottom-8 w-10 bg-gradient-to-l from-zinc-50 to-transparent" />
+
+          <div
+            ref={carouselRef}
+            onScroll={handleScroll}
+            className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [-webkit-overflow-scrolling:touch]"
+          >
+            {/* ・snap-x：横方向にスナップ */}
+            {/* ・snap-mandatory：スクロール後に必ずスナップ位置に吸着 */}
+            {/* ・-webkit-overflow-scrolling:touch：iOSでスクロールがヌルっとなる */}
+
+            {pins.map((pin) => (
+              <div
+                key={pin.id}
+                className="w-full shrink-0 snap-center px-4 pb-2"
+              >
+                {/* w-full shrink-0：1枚が「画面幅ちょうど」、縮まない */}
+
+                <button
+                  type="button"
+                  onClick={() => openModal(String(pin.id))} // 「このカードがクリックされたら、その番号をURLに入れてモーダルを開く」
+                  className="mx-auto block w-full max-w-[620px] rounded-2xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
+                >
+                  <div className="mb-2 text-[12px] text-zinc-500">Day1 昼</div>
+
+                  <div className="flex h-[160px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
+                    PHOTO #{pin.id}
+                  </div>
+
+                  <div className="mt-3">
+                    <div className="text-[13px] font-medium text-zinc-900">
+                      場所名
+                    </div>
+                    <div className="mt-1 text-[13px] text-zinc-600">
+                      ひとこと…
+                    </div>
+                  </div>
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-2 text-center text-[12px] text-zinc-400">
+            {currentIndex + 1} / {pins.length}
+          </div>
+        </div>
+      </section>
+
+      {/*------- モーダルここから -------*/}
+      {modalPinId && (
+        <div className="fixed inset-0 z-50 ">
+          {/* overlay */}
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/20"
+            onClick={closeModal}
+            aria-label="close"
+          />
+
+          {/* modal */}
+          <div className="absolute left-1/2 top-1/2 w-[92%] max-w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-4 shadow-lg max-h-[85vh] overflow-y-auto">
+            <div className="flex items-start justify-between">
+              <div>
+                <div>
+                  {/* <div className="text-[16px] font-medium text-zinc-900">
+                    {activePin?.location_name?.trim()
+                      ? activePin.location_name
+                      : "出来事"}
+                  </div> */}
+                  <div className="text-[14px] py-2 font-semibold text-zinc-700">
+                    ピンの編集
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
+                onClick={closeModal}
+                aria-label="close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/*----- モーダルの中身 -----*/}
+            {/* space-y-4 → 子要素どうしを縦に4px（Tailwind基準で1rem）ずつ間隔を空ける */}
+            <div className=" space-y-2">
+              {/* day/time（いまは仮） */}
+              <div className="text-[12px] text-zinc-500">Day1　昼</div>
+
+              {/* photo */}
+              <div className="overflow-hidden rounded-sm bg-zinc-100">
+                <div className="relative aspect-[16/9] w-full">
+                  {activePin?.photo_url ? (
+                    <Image
+                      src={activePin.photo_url}
+                      alt=""
+                      fill
+                      sizes="(max-width: 520px) 92vw, 520px"
+                      className="object-cover"
+                      priority={modalPinId != null}
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-zinc-50">
+                      <div className="text-[11px] tracking-wide text-zinc-300">
+                        no photo
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 場所名 */}
+              <div>
+                <label className="block text-[12px] text-zinc-500">
+                  場所名
+                </label>
+                <input
+                  value={editLocation}
+                  onChange={(e) => setDraft({ location_name: e.target.value })}
+                  type="text"
+                  placeholder="この場所をどう呼びますか？"
+                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
+                />
+              </div>
+
+              {/* ひとこと */}
+              <div>
+                <label className="block text-[12px] text-zinc-500">
+                  ひとこと
+                </label>
+                <textarea
+                  value={editOneLiner}
+                  onChange={(e) => setDraft({ one_liner: e.target.value })}
+                  placeholder="未来の自分へのメモ"
+                  rows={3}
+                  className="mt-1 w-full resize-none rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
+                />
+              </div>
+
+              {/* actions */}
+              <div className="pt-1 space-y-3">
+                <button
+                  type="button"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
+                  onClick={() => alert("位置を編集（未実装）")}
+                >
+                  位置を編集
+                </button>
+
+                {/* 順番を変更（入れ替え） */}
+                <div className="pt-2">
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <button
+                      type="button"
+                      className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
+                      onClick={() => swapInModal("prev")}
+                      disabled={modalIndex == null || modalIndex <= 0}
+                      aria-label="前と入れ替え"
+                    >
+                      <ChevronLeft size={18} strokeWidth={2} />
+                    </button>
+
+                    <div className="text-center text-[11px] text-zinc-400">
+                      {modalIndex != null
+                        ? `${modalIndex + 1} / ${pins.length}`
+                        : "- / -"}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
+                      onClick={() => swapInModal("next")}
+                      disabled={
+                        modalIndex == null || modalIndex >= pins.length - 1
+                      }
+                      aria-label="次と入れ替え"
+                    >
+                      <ChevronRight size={18} strokeWidth={2} />
+                    </button>
+                  </div>
+
+                  <div className="text-center text-[11px] text-zinc-500">
+                    順番を入れ替え
+                  </div>
+                </div>
+              </div>
+
+              {/* save */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  className="w-full rounded-xl bg-zinc-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-zinc-800"
+                  onClick={() => {
+                    // TODO: API 保存に差し替え
+                    alert("保存（未実装）");
+                    // 保存したら閉じるのが自然
+                    // closeModal();
+                  }}
+                >
+                  保存
+                </button>
+
+                <p className="mt-2 text-center text-[11px] text-zinc-400">
+                  ここでの編集は、文章生成の素材になります
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

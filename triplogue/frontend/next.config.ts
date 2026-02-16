@@ -10,11 +10,6 @@ const nextConfig: NextConfig = {
         hostname: "orhizmeassjmekdochze.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
-    ],
-  },
-
-  images: {
-    remotePatterns: [
       {
         protocol: "https",
         hostname: "images.unsplash.com",

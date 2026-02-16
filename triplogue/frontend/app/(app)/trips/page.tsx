@@ -19,17 +19,17 @@ function statusBadge(status: TripStatus) {
     case "readable":
       return {
         text: "読める",
-        className: "bg-zinc-100 text-zinc-700 ring-zinc-200",
+        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
       };
     case "waiting":
       return {
         text: "文章化待ち",
-        className: "bg-zinc-50 text-zinc-600 ring-zinc-200",
+        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
       };
     case "active":
       return {
         text: "進行中",
-        className: "bg-zinc-50 text-zinc-600 ring-zinc-200",
+        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
       };
   }
 }

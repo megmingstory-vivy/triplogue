@@ -1,7 +1,13 @@
+//------ やること ------//
+// ・ ナビゲーション全体
+// ・ ログアウト処理
+
 "use client";
 
 import { useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { getSupabaseClient } from "@/lib/supabase/client";
+
 import AppHeader from "@/components/layout/AppHeader";
 import AppDrawer from "@/components/layout/AppDrawer";
 
@@ -17,15 +23,26 @@ function getTitle(pathname: string) {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   const title = getTitle(pathname);
+
+  const supabase = getSupabaseClient();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push("/login");
+  };
 
   return (
     <div>
       <AppHeader title={title} onMenuClick={() => setOpen(true)} />
 
-      <AppDrawer open={open} onClose={() => setOpen(false)} />
+      <AppDrawer
+        open={open}
+        onClose={() => setOpen(false)}
+        onLogout={handleLogout}
+      />
 
-      {/* ページ側が <main ...> を持つ前提 */}
       <div className="min-h-dvh bg-zinc-50 overflow-x-hidden">{children}</div>
     </div>
   );

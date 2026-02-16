@@ -1,35 +1,51 @@
 # ==================================
-# POST/GET用
-# ===================================
-# pins router に “Supabase接続 + 本物のINSERT” を入れた形
-
-# ===== pins router（RLS ON対応・JWT付きSupabaseクライアント版） =====
+# POST/GET用（サービスロールsb注入版）
+# ==================================
+# pins router に “Supabase接続 + 本物のINSERT/SELECT” を入れた形
+# ※ sb は main.py などで create_client(SERVICE_ROLE) を作って注入する
 
 import os
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
 
 # 2/16追記
-from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field
-from supabase import create_client
+
+from app.dep.auth import get_current_user
 
 # =========================================
 # Router設定
 # =========================================
 router = APIRouter(prefix="/api/trips/{trip_id}/pins", tags=["pins"])
 
+# =========================================
+# Supabase client 注入
+# =========================================
+_sb = None
+
+
+def set_supabase_client(sb):
+    global _sb
+    _sb = sb
+
+
+def _require_sb():
+    if _sb is None:
+        raise RuntimeError(
+            "Supabase client is not set. Call set_supabase_client(sb) in main.py"
+        )
+    return _sb
+
 
 # =========================================
 # Supabase接続情報（環境変数）
 # =========================================
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
-SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY")
-
-if not SUPABASE_URL or not SUPABASE_ANON_KEY:
-    raise RuntimeError("SUPABASE_URL / SUPABASE_ANON_KEY is not set in environment")
+if not SUPABASE_URL:
+    raise RuntimeError("SUPABASE_URL is not set in environment")
 
 
 # =========================================================
@@ -59,17 +75,6 @@ class PinCreate(BaseModel):
 
 
 # =========================================
-# PATCH用の入力モデル（※このファイルでは使っていないなら削除してもOK）
-# =========================================
-class PinUpdate(BaseModel):
-    one_liner: Optional[str] = Field(default=None, max_length=5000)
-    photo_url: Optional[str] = None
-    occurred_at: Optional[datetime] = None
-    lat: Optional[float] = None
-    lng: Optional[float] = None
-
-
-# =========================================
 # Utility関数
 # =========================================
 def _parse_ts(v: Any) -> Optional[datetime]:
@@ -79,7 +84,10 @@ def _parse_ts(v: Any) -> Optional[datetime]:
     if isinstance(v, datetime):
         return v
     try:
-        return datetime.fromisoformat(str(v))
+        s = str(v)
+        if " " in s and "T" not in s:
+            s = s.replace(" ", "T")
+        return datetime.fromisoformat(s)
     except Exception:
         return None
 
@@ -96,39 +104,15 @@ def _time_bucket(dt: datetime) -> str:
     return "night"
 
 
-def _extract_jwt(authorization: str | None) -> str:
-    """
-    AuthorizationヘッダーからBearerトークンを取り出す
-    例: "Bearer xxxxx"
-    """
-    if not authorization:
-        raise HTTPException(status_code=401, detail="Missing Authorization header")
-
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=401,
-            detail="Authorization header must start with 'Bearer '",
-        )
-
-    return authorization.removeprefix("Bearer ").strip()
-
-
-def _supabase_with_jwt(jwt: str):
-    """
-    JWT付きSupabaseクライアントを作成
-    → RLSが「authenticated」向けに設定されているため必須
-    """
-    sb = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
-
-    # ★このバージョンのsupabase-pyは options(dict) を create_client に渡せないので
-    # ★生成後にヘッダーを差し込む
-    try:
-        sb.postgrest.auth(jwt)  # postgrest に Authorization: Bearer <jwt> を付ける
-    except Exception:
-        # バージョン差で auth() が無い場合の保険（後でログ見て分岐する）
-        pass
-
-    return sb
+def _current_user_id(user: dict | str) -> str:
+    """get_current_user の戻りが dict / str 揺れても吸収"""
+    if isinstance(user, dict):
+        uid = user.get("id")
+    else:
+        uid = user
+    if not isinstance(uid, str) or not uid:
+        raise HTTPException(status_code=401, detail="Invalid user")
+    return uid
 
 
 def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
@@ -145,7 +129,6 @@ def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
         .limit(1)
         .execute()
     )
-
     data = res.data or []
     min_dt = _parse_ts(data[0]["occurred_at"]) if data else None
 
@@ -158,19 +141,20 @@ def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
 def _next_order_index(sb, trip_id: str) -> int:
     """
     現在の最大order_index + 1 を返す
+    order_index が NULL の行は除外して最大を取る
     pinがまだ無い場合は0
     """
     res = (
         sb.table("pins")
         .select("order_index")
         .eq("trip_id", trip_id)
+        .not_.is_("order_index", "null")
         .order("order_index", desc=True)
         .limit(1)
         .execute()
     )
 
     data = res.data or []
-
     if not data or data[0].get("order_index") is None:
         return 0
 
@@ -184,18 +168,24 @@ def _next_order_index(sb, trip_id: str) -> int:
 async def create_pin(
     trip_id: str,
     body: PinCreate,
-    authorization: str | None = Header(default=None),
+    user: dict | str = Depends(get_current_user),
 ):
-    # -----------------------------
-    # JWT取得（RLS通過のため必須）
-    # -----------------------------
-    jwt = _extract_jwt(authorization)
-    sb = _supabase_with_jwt(jwt)
+    sb = _require_sb()
+    user_id = _current_user_id(user)
 
-    # -----------------------------
-    # day_index / time_bucket 自動算出
-    # occurred_at がある場合のみ計算
-    # -----------------------------
+    # 0) trip所有チェック（サービスロールなので必須）
+    trip = (
+        sb.table("trips")
+        .select("id")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .limit(1)
+        .execute()
+    )
+    if not trip.data:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    # 1) day_index / time_bucket（occurred_atがあるときだけ）
     day_index = None
     time_bucket = None
     occurred_iso = None
@@ -210,9 +200,10 @@ async def create_pin(
         time_bucket = _time_bucket(body_occurred)
         occurred_iso = body_occurred.isoformat()
 
-    # -----------------------------
-    # INSERT payload
-    # -----------------------------
+    # 2) 新規ピンは末尾に追加するため order_index を採番
+    order_index = _next_order_index(sb, trip_id)
+
+    # 3) INSERT payload
     payload = {
         "trip_id": trip_id,
         "one_liner": body.one_liner,
@@ -222,23 +213,21 @@ async def create_pin(
         "occurred_at": occurred_iso,
         "lat": body.lat,
         "lng": body.lng,
-        # "order_index": order_index,←手動で触ったピンだけ付与するからここでは削除
+        "order_index": order_index,
         "day_index": day_index,
         "time_bucket": time_bucket,
-        # pin_occurred_at は現在使用しない
     }
 
     ins = sb.table("pins").insert(payload).execute()
-
     if ins.data:
         row = ins.data[0]
 
         # 追加: photo_url_w1200 を返す（keyがある時だけURLが入る）
         row["photo_url_w1200"] = build_photo_url(row.get("photo_key_w1200"))  # 追加
 
-        return row
+        return jsonable_encoder(row)
 
-    raise HTTPException(status_code=400, detail=str(ins))
+    raise HTTPException(status_code=400, detail="Insert failed")
 
 
 # =========================================
@@ -247,62 +236,36 @@ async def create_pin(
 @router.get("")
 async def list_pins(
     trip_id: str,
-    authorization: str | None = Header(default=None),
+    user: dict | str = Depends(get_current_user),
 ):
-    # -----------------------------
-    # JWT付きクライアント作成
-    # -----------------------------
-    jwt = _extract_jwt(authorization)
-    sb = _supabase_with_jwt(jwt)
+    sb = _require_sb()
+    user_id = _current_user_id(user)
 
-    # 追加: JWT expired を 401 にする（500にしない）
-    try:  # 追加
-        res = sb.table("pins").select("*").eq("trip_id", trip_id).execute()
-    except APIError as e:  # 追加
-        msg = ""
-        try:
-            # supabase-py/postgrest は dict を args[0] に入れてくることが多い
-            msg = e.args[0].get("message", "")
-        except Exception:
-            msg = str(e)
+    # trip所有チェック：サービスロールなので必須
+    trip = (
+        sb.table("trips")
+        .select("id")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .limit(1)
+        .execute()
+    )
+    if not trip.data:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
-        if "JWT expired" in msg:
-            raise HTTPException(status_code=401, detail="Invalid or expired token")
-        raise
+    res = (
+        sb.table("pins")
+        .select("*")
+        .eq("trip_id", trip_id)
+        .order("order_index", desc=False)
+        .order("occurred_at", desc=False)
+        .order("created_at", desc=False)
+        .execute()
+    )
 
     rows = res.data or []
 
-    # -----------------------------
-    # 並び順:
-    # 1.order_index not null(手動日時あり) を order_index昇順
-    # 2.それ以外で occurred_at not null（写真に登録された日時あり） を occurred_at昇順
-    # 3.それ以外を created_at昇順（アプリ登録順）
-    # -----------------------------
-    def sort_key(r: dict):
-        oi = r.get("order_index")
-        oa = _parse_ts(r.get("occurred_at"))
-        ca = _parse_ts(r.get("created_at"))
+    for row in rows:
+        row["photo_url_w1200"] = build_photo_url(row.get("photo_key_w1200"))
 
-        # 1) order_indexあり → 先頭グループ
-        if oi is not None:
-            return (0, oi)
-
-        # 2) occurred_atあり → 次のグループ
-        if oa is not None:
-            return (1, oa)
-
-        # 3) それ以外 → 末尾グループ　プラスcreated_at が万一 None のときだけ最下位に落とす保険
-        return (2, ca if ca is not None else datetime.max.replace(tzinfo=timezone.utc))
-
-    rows.sort(key=sort_key)
-
-    # （もし前に追加した）photo_url_w1200 付与があるなら、ここより下に置いてOK
-    # 例:
-    # for r in rows:
-    #     r["photo_url_w1200"] = build_photo_url(r.get("photo_key_w1200"))
-
-    # 追加: photo_url_w1200 を付与（keyがある時だけURLが入る）
-    for r in rows:  # 追加
-        r["photo_url_w1200"] = build_photo_url(r.get("photo_key_w1200"))
-
-    return rows
+    return jsonable_encoder(rows)

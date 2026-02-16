@@ -28,12 +28,14 @@ sb = create_client(
 # trips router に sb を渡す
 trips.set_supabase_client(sb)
 
+# すべてsbに統一2/16さいとみ
+pins.set_supabase_client(sb)
+trip_pins.set_supabase_client(sb)
+
 # ====== ★2/14追記: photos_import にも sb を渡す（sb定義の「後」に置く） ======
 photos_import.set_supabase_client(sb)
 # ============================================================================
 
-# pins も sb が必要なら pins 側にも set 関数を用意してここで呼ぶ
-# pins.set_supabase_client(sb)
 
 # ルーター登録
 app.include_router(trip_pins.router)

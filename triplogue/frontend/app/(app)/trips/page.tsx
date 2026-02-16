@@ -48,7 +48,7 @@ export default function TripsPage() {
           const badge = statusBadge(trip.status);
 
           return (
-            <CardLink key={trip.id} href={`/trips/${trip.id}`}>
+            <CardLink key={trip.id} href={`/read/trips/${trip.id}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">

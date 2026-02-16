@@ -111,14 +111,15 @@ def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
 def _next_order_index(sb, trip_id: str) -> int:
     """
     現在の最大order_index + 1 を返す
+    order_index が NULL の行は除外して最大を取る
     pinがまだ無い場合は0
-    ※ null混在を考慮して nulls_last で最大を取る
     """
     res = (
         sb.table("pins")
         .select("order_index")
         .eq("trip_id", trip_id)
-        .order("order_index", desc=True, nulls_last=True)
+        .not_.is_("order_index", "null")
+        .order("order_index", desc=True)
         .limit(1)
         .execute()
     )
@@ -219,9 +220,9 @@ async def list_pins(
         sb.table("pins")
         .select("*")
         .eq("trip_id", trip_id)
-        .order("order_index", desc=False, nulls_last=True)
-        .order("occurred_at", desc=False, nulls_last=True)
-        .order("created_at", desc=False, nulls_last=True)
+        .order("order_index", desc=False)
+        .order("occurred_at", desc=False)
+        .order("created_at", desc=False)
         .execute()
     )
 

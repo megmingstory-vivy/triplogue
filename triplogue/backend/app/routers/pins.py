@@ -273,8 +273,6 @@ def move_pin(
             return {"status": "ok", "moved": False, "delta": delta}
 
         moved = pins.pop(i)
-        if target > i:
-            target -= 1
         pins.insert(target, moved)
 
         start = min(i, target)

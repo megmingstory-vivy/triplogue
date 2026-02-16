@@ -1,55 +1,82 @@
 import Link from "next/link";
+import { ChevronRight, Plus } from "lucide-react";
 
-const trips = [
-  { id: 1, title: "鎌倉旅行", status: "読める" },
-  { id: 2, title: "ヨーロッパ旅行", status: "文章化待ち" },
-  { id: 3, title: "小樽散歩", status: "進行中" },
+import Button from "@/components/ui/button";
+import PageContainer from "@/components/layout/PageContainer";
+import Card from "@/components/ui/Card";
+import CardLink from "@/components/ui/CardLink";
+
+type TripStatus = "readable" | "waiting" | "active";
+
+const trips: { id: number; title: string; status: TripStatus }[] = [
+  { id: 1, title: "鎌倉旅行", status: "readable" },
+  { id: 2, title: "ヨーロッパ旅行", status: "waiting" },
+  { id: 3, title: "小樽散歩", status: "active" },
 ];
 
-function statusLabel(status: string) {
+function statusBadge(status: TripStatus) {
   switch (status) {
     case "readable":
-      return { text: "読める", style: "bg-green-100 text-green-700" };
+      return {
+        text: "読める",
+        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+      };
     case "waiting":
-      return { text: "文章化待ち", style: "bg-yellow-100 text-yellow-700" };
+      return {
+        text: "文章化待ち",
+        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+      };
     case "active":
-      return { text: "進行中", style: "bg-blue-100 text-blue-700" };
-    default:
-      return { text: status, style: "bg-gray-100 text-gray-700" };
+      return {
+        text: "進行中",
+        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+      };
   }
 }
 
 export default function TripsPage() {
   return (
-    <div className="p-4 space-y-6 bg-zinc-50">
-      <header>
-        <h2 className="text-lg font-semibold">旅一覧</h2>
-        <p className="text-sm text-gray-500">これまでの旅の記録</p>
+    <PageContainer>
+      <header className="pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="pl-3 text-[12px] text-zinc-400">これまでの旅の記録</p>
+        </div>
       </header>
 
-      <div className="space-y-3">
+      <section className="mt-6 space-y-3">
         {trips.map((trip) => {
-          const status = statusLabel(trip.status);
+          const badge = statusBadge(trip.status);
 
           return (
-            <Link
-              key={trip.id}
-              href={`/trips/${trip.id}`}
-              className="block rounded-2xl border bg-white p-4 transition hover:bg-gray-50"
-            >
-              <div className="flex items-center justify-between">
-                <div className="text-base font-semibold">{trip.title}</div>
+            <CardLink key={trip.id} href={`/read/trips/${trip.id}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[15px] font-semibold text-zinc-900">
+                      {trip.title}
+                    </div>
+                  </div>
 
-                <span
-                  className={`text-xs px-2 py-1 rounded-full ${status.style}`}
-                >
-                  {status.text}
-                </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={[
+                        "inline-flex items-center rounded-full px-2.5 py-1",
+                        "text-[11px] font-medium ring-1 ring-inset",
+                        "backdrop-blur-[1px]",
+                        badge.className,
+                      ].join(" ")}
+                    >
+                      {badge.text}
+                    </span>
+
+                    <ChevronRight className="h-4 w-4 text-zinc-400 transition group-hover:text-zinc-600" />
+                  </div>
+                </div>
               </div>
-            </Link>
+            </CardLink>
           );
         })}
-      </div>
-    </div>
+      </section>
+    </PageContainer>
   );
 }

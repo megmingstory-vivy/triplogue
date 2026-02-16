@@ -1,10 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ChevronRight, MapPinPlus, Plus, ImagePlus } from "lucide-react";
+import Link from "next/link";
+import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
+
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
+import PageContainer from "@/components/layout/PageContainer";
+import SubLink from "@/components/ui/SubLink";
+import Card from "@/components/ui/Card";
 
 type Trip = {
   id: string;
@@ -13,7 +17,6 @@ type Trip = {
 };
 
 export default function HomePage() {
-  // 仮: あとでAPI接続に置き換える
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
@@ -24,25 +27,29 @@ export default function HomePage() {
   };
 
   return (
-    <main className="mx-auto min-h-dvh max-w-[680px] px-4 pb-10 lg:px-6">
-      {/* Header */}
-      {/* <header className="pt-6">
-        <div className="space-y-1">
-          <h1 className="text-[18px] font-semibold text-zinc-900">記録</h1>
-          <p className="text-[13px] text-zinc-500">
-            旅の途中で残したいものを、静かに積み上げる
-          </p>
-        </div>
-      </header> */}
+    <PageContainer
+      className={
+        currentTrip ? "flex flex-col" : "flex flex-col overflow-hidden"
+      }
+    >
+      {/* 説明文（Tripsと揃える） */}
+      <header className="pt-4">
+        <p className="pl-3 text-[13px] text-zinc-500">
+          旅の途中で残したいものを、静かに積み上げる
+        </p>
+      </header>
 
       {/*--- 状態でUIを丸ごと入れ替えるスイッチ ---*/}
       {/* {currentTrip ? (A) : (B)} */}
       {/* currentTrip が存在するなら A なければ B を表示*/}
-      <section className="mt-6">
+      <section
+        className={
+          currentTrip ? "mt-6" : "flex-1 flex items-start justify-center pt-28"
+        }
+      >
         {currentTrip ? (
           <ActiveTrip trip={currentTrip} />
         ) : (
-          // 旅がないときだけ表示
           <EmptyState
             onStartTrip={() => {
               const newTrip: Trip = {
@@ -50,7 +57,6 @@ export default function HomePage() {
                 title: null,
                 updatedAt: new Date().toISOString(),
               };
-
               setCurrentTrip(newTrip);
               showToast("旅を開始しました");
             }}
@@ -58,62 +64,40 @@ export default function HomePage() {
         )}
       </section>
 
+      {/* ここが固定位置（状態に影響されない） */}
+      <footer className="absolute bottom-0 left-0 right-0 pb-5 pr-5 flex justify-end">
+        <SubLink href="/trips">過去の旅を見る</SubLink>
+      </footer>
+
       <Toast
         message={toastMessage}
         visible={toastVisible}
         onClose={() => setToastVisible(false)}
       />
-    </main>
-  );
-}
-
-function SubLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group inline-flex items-center gap-1 text-[13px] text-zinc-500 hover:text-zinc-700"
-    >
-      {children}
-      <ChevronRight className="h-4 w-4 text-zinc-400 transition group-hover:text-zinc-600" />
-    </Link>
-  );
-}
-
-function Card({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-      {children}
-    </div>
+    </PageContainer>
   );
 }
 
 function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   return (
-    <div className="space-y-4">
-      <Card>
+    <div className="w-full space-y-4">
+      {/* カード無し */}
+      <div className="space-y-2 text-center">
         <div className="text-[15px] font-semibold text-zinc-900">
           進行中の旅がありません
         </div>
-        <p className="mt-2 text-[13px] text-zinc-500">
+        <p className="text-[13px] text-zinc-500">
           新しい旅をはじめると、記録ができます
         </p>
-      </Card>
+      </div>
 
-      <Button type="button" onClick={onStartTrip}>
-        <span className="inline-flex items-center justify-center gap-2">
-          <Plus className="h-4 w-4" />
-          新しい旅をはじめる
-        </span>
-      </Button>
-
-      <div className="pt-1">
-        <SubLink href="/trips">過去の旅を見る</SubLink>
+      <div className="mx-auto max-w-[420px]">
+        <Button type="button" onClick={onStartTrip}>
+          <span className="inline-flex items-center justify-center gap-2">
+            <Plus className="h-4 w-4" />
+            新しい旅をはじめる
+          </span>
+        </Button>
       </div>
     </div>
   );
@@ -124,20 +108,20 @@ function ActiveTrip({ trip }: { trip: Trip }) {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <div className="text-[12px] text-zinc-500">現在の旅</div>
-        <div className="mt-1 text-[15px] font-semibold text-zinc-900">
-          {title}
-        </div>
-        <div className="mt-2 text-[12px] text-zinc-500">最終更新: たった今</div>
-      </Card>
+      <Link href={`/trips/${trip.id}/edit`} className="block">
+        <Card className="transition hover:shadow-md active:scale-[0.99]">
+          <div className="text-[12px] text-zinc-500">現在の旅</div>
+          <div className="mt-1 text-[15px] font-semibold text-zinc-900">
+            {title}
+          </div>
+          <div className="mt-2 text-[12px] text-zinc-500">
+            最終更新: たった今
+          </div>
+        </Card>
+      </Link>
 
       <div className="grid grid-cols-2 gap-3">
-        <Button
-          type="button"
-          onClick={() => alert("現在地にピン（未実装）")}
-          className="py-3"
-        >
+        <Button type="button" onClick={() => alert("現在地にピン（未実装）")}>
           <span className="inline-flex items-center justify-center gap-2">
             <MapPinPlus className="h-4 w-4" />
             現在地にピン
@@ -146,19 +130,14 @@ function ActiveTrip({ trip }: { trip: Trip }) {
 
         <Button
           type="button"
-          variant="ghost"
+          // variant="ghost"
           onClick={() => alert("写真を取り込む（未実装）")}
-          className="py-3"
         >
           <span className="inline-flex items-center justify-center gap-2">
             <ImagePlus className="h-4 w-4" />
             写真を取り込む
           </span>
         </Button>
-      </div>
-
-      <div className="pt-1">
-        <SubLink href="/trips">過去の旅を見る</SubLink>
       </div>
     </div>
   );

@@ -39,16 +39,7 @@ export default function TripsPage() {
     <PageContainer>
       <header className="pt-4">
         <div className="flex items-center justify-between gap-3">
-          <p className="pl-0.5 text-[12px] text-zinc-400">これまでの旅の記録</p>
-
-          <Link href="/trips/new" className="shrink-0">
-            <Button type="button">
-              <span className="inline-flex items-center gap-2">
-                <Plus className="h-4 w-4" />
-                旅を作る
-              </span>
-            </Button>
-          </Link>
+          <p className="pl-3 text-[12px] text-zinc-400">これまでの旅の記録</p>
         </div>
       </header>
 

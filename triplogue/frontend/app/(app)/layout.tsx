@@ -10,6 +10,7 @@ function getTitle(pathname: string) {
   if (pathname === "/trips") return "旅一覧";
   if (/^\/trips\/[^/]+\/edit$/.test(pathname)) return "編集";
   if (/^\/trips\/[^/]+$/.test(pathname)) return "旅詳細";
+  if (pathname === "/plans") return "プラン";
   return "Triplogue";
 }
 
@@ -19,13 +20,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const title = getTitle(pathname);
 
   return (
-    <div className="min-h-dvh">
+    <div>
       <AppHeader title={title} onMenuClick={() => setOpen(true)} />
 
       <AppDrawer open={open} onClose={() => setOpen(false)} />
 
       {/* ページ側が <main ...> を持つ前提 */}
-      <div className="bg-zinc-50">{children}</div>
+      <div className="min-h-dvh bg-zinc-50 overflow-x-hidden">{children}</div>
     </div>
   );
 }

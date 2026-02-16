@@ -181,7 +181,23 @@ export default function TripEditClient({
         </div>
       </header>
 
-      <MapPanel pins={pins} />
+      <MapPanel
+        pins={pins}
+        onMapClick={({ lat, lng }) => {
+          setPins((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              location_name: null,
+              one_liner: null,
+              photo_url: null,
+              lat,
+              lng,
+            },
+          ]);
+        }}
+      />
+
       {/* 下記を上記に差し替えで地図表示2/16さいとみ */}
       {/* Map strip (placeholder) */}
       {/* <section className=" rounded-sm border border-zinc-200 bg-zinc-50">

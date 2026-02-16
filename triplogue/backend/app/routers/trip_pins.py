@@ -10,6 +10,9 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Header, HTTPException
+
+# 2/16追記
+from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field
 from supabase import create_client
 
@@ -29,6 +32,18 @@ if not SUPABASE_URL or not SUPABASE_ANON_KEY:
     raise RuntimeError("SUPABASE_URL / SUPABASE_ANON_KEY is not set in environment")
 
 
+# =========================================================
+# 追加: Public URL組み立て（GET/POSTでも photo_url_w1200 を返すため）
+# =========================================================
+PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL}/storage/v1/object/public/photos"  # 追加
+
+
+def build_photo_url(key: Optional[str]) -> Optional[str]:  # 追加
+    if not key:
+        return None
+    return f"{PHOTOS_PUBLIC_BASE}/{key.lstrip('/')}"
+
+
 # =========================================
 # Request Model
 # =========================================
@@ -39,9 +54,12 @@ class PinCreate(BaseModel):
     lng: Optional[float] = None
     photo_url: Optional[str] = None
 
+    # 追加: 場所名（nullable + バリデーション）
+    location_name: Optional[str] = Field(default=None, max_length=200)  # 追加
+
 
 # =========================================
-# PATCH用の入力モデル
+# PATCH用の入力モデル（※このファイルでは使っていないなら削除してもOK）
 # =========================================
 class PinUpdate(BaseModel):
     one_liner: Optional[str] = Field(default=None, max_length=5000)
@@ -54,8 +72,6 @@ class PinUpdate(BaseModel):
 # =========================================
 # Utility関数
 # =========================================
-
-
 def _parse_ts(v: Any) -> Optional[datetime]:
     """Supabaseから返るISO文字列をdatetimeに変換"""
     if v is None:
@@ -177,11 +193,6 @@ async def create_pin(
     sb = _supabase_with_jwt(jwt)
 
     # -----------------------------
-    # order_index 自動採番これは必要なし（payload に order_index を入れてないなら、計算自体が不要）
-    # -----------------------------
-    # order_index = _next_order_index(sb, trip_id)
-
-    # -----------------------------
     # day_index / time_bucket 自動算出
     # occurred_at がある場合のみ計算
     # -----------------------------
@@ -206,6 +217,8 @@ async def create_pin(
         "trip_id": trip_id,
         "one_liner": body.one_liner,
         "photo_url": body.photo_url,
+        # 追加: location_name を保存
+        "location_name": body.location_name,  # 追加
         "occurred_at": occurred_iso,
         "lat": body.lat,
         "lng": body.lng,
@@ -218,7 +231,12 @@ async def create_pin(
     ins = sb.table("pins").insert(payload).execute()
 
     if ins.data:
-        return ins.data[0]
+        row = ins.data[0]
+
+        # 追加: photo_url_w1200 を返す（keyがある時だけURLが入る）
+        row["photo_url_w1200"] = build_photo_url(row.get("photo_key_w1200"))  # 追加
+
+        return row
 
     raise HTTPException(status_code=400, detail=str(ins))
 
@@ -237,7 +255,21 @@ async def list_pins(
     jwt = _extract_jwt(authorization)
     sb = _supabase_with_jwt(jwt)
 
-    res = sb.table("pins").select("*").eq("trip_id", trip_id).execute()
+    # 追加: JWT expired を 401 にする（500にしない）
+    try:  # 追加
+        res = sb.table("pins").select("*").eq("trip_id", trip_id).execute()
+    except APIError as e:  # 追加
+        msg = ""
+        try:
+            # supabase-py/postgrest は dict を args[0] に入れてくることが多い
+            msg = e.args[0].get("message", "")
+        except Exception:
+            msg = str(e)
+
+        if "JWT expired" in msg:
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
+        raise
+
     rows = res.data or []
 
     # -----------------------------
@@ -263,4 +295,14 @@ async def list_pins(
         return (2, ca if ca is not None else datetime.max.replace(tzinfo=timezone.utc))
 
     rows.sort(key=sort_key)
+
+    # （もし前に追加した）photo_url_w1200 付与があるなら、ここより下に置いてOK
+    # 例:
+    # for r in rows:
+    #     r["photo_url_w1200"] = build_photo_url(r.get("photo_key_w1200"))
+
+    # 追加: photo_url_w1200 を付与（keyがある時だけURLが入る）
+    for r in rows:  # 追加
+        r["photo_url_w1200"] = build_photo_url(r.get("photo_key_w1200"))
+
     return rows

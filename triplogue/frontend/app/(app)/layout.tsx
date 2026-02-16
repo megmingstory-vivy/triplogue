@@ -13,7 +13,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       <AppDrawer open={open} onClose={() => setOpen(false)} />
 
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 bg-zinc-50">{children}</main>
     </div>
   );
 }

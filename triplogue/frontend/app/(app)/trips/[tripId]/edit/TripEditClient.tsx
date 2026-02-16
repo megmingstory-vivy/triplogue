@@ -8,13 +8,27 @@
 
 "use client";
 
-import { Plus, X } from "lucide-react";
+import {
+  Plus,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeftRight,
+} from "lucide-react";
 import { useRef, useState, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+// 並び替え用（「配列の中の2つの要素を入れ替える関数」）
+function swap<T>(arr: T[], i: number, j: number) {
+  const next = [...arr]; // 元の配列をコピー
+  [next[i], next[j]] = [next[j], next[i]]; // 分割代入:i番目とj番目を交換
+  return next;
+}
 
 export default function TripEditClient({ tripId }: { tripId: string }) {
   const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
   const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
+  const [modalIndex, setModalIndex] = useState<number | null>(null); // 並び替え用
 
   // ダミーのデータ
   const [pins, setPins] = useState<
@@ -47,8 +61,9 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
   ]);
 
   //-------------------------//
-  //         モーダル          //
+  //         モーダル
   //-------------------------//
+
   //----- URLクエリ系 -----//
   const router = useRouter();
   const pathname = usePathname();
@@ -69,8 +84,9 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
-  //--- モーダル編集用 state ---//
-  const activePin = pins.find((p) => p.id === modalPinId) ?? null;
+  //--- モーダル編集用 state ここから ---//
+  //  今モーダルで開いているピンの“中身”を取り出す
+  const activePin = modalIndex != null ? pins[modalIndex] : null;
 
   const [editLocation, setEditLocation] = useState("");
   const [editOneLiner, setEditOneLiner] = useState("");
@@ -84,8 +100,54 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
     setEditOneLiner(p.one_liner ?? ""); // pins の中の値 → モーダルの入力欄 state にコピー
   }, [modalPinId, pins]);
 
-  //----------------------------------
+  // URL pinId から modalIndex を作る(並び替え用)
+  // →「URLで開いたpinが pins配列 の何番目か」が常に取れる。
+  useEffect(() => {
+    //modalPinId か pins が変わったら実行
+    if (!modalPinId) {
+      setModalIndex(null);
+      return;
+    }
+    const idx = pins.findIndex((p) => p.id === modalPinId); // findIndex:条件に一致する最初の要素の「位置」を返す
+    setModalIndex(idx >= 0 ? idx : null); // 見つからなければ -1が返される。
+  }, [modalPinId, pins]);
 
+  //-----------------------//
+  //     「入れ替え」関数
+  //-----------------------//
+  const swapInModal = (dir: "prev" | "next") => {
+    setPins((prev) => {
+      const from = prev.findIndex((p) => p.id === modalPinId);
+      if (from < 0) return prev;
+
+      const to = dir === "prev" ? from - 1 : from + 1;
+      if (to < 0 || to >= prev.length) return prev;
+
+      const next = swap(prev, from, to);
+
+      // modalIndex を追従させる
+      setModalIndex(to);
+
+      // URLの pinId はそのまま（編集対象は同じ pin を追いかける）
+      // ただし、履歴は増やさず同期しておくのが綺麗
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("pinId", modalPinId!);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+
+      // カルーセルも寄せる（モーダルで隠れてても「移動した感」）
+      requestAnimationFrame(() => {
+        const el = carouselRef.current;
+        if (!el) return;
+        el.scrollTo({ left: el.clientWidth * to, behavior: "smooth" });
+      });
+
+      return next;
+    });
+  };
+
+  //-----------------------//
+  //      カルーセル
+  //-----------------------//
   const handleScroll = () => {
     const el = carouselRef.current;
     if (!el) return;
@@ -111,7 +173,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
       </header>
 
       {/* Map strip (placeholder) */}
-      <section className="rounded-xl border border-zinc-200 bg-zinc-50">
+      <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
         <div className="aspect-[16/6] w-full rounded-xl flex items-center justify-center text-[12px] text-zinc-400">
           MAP（placeholder）
         </div>
@@ -132,7 +194,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
         </button>
       </div>
 
-      {/* Pins list */}
+      {/*----- Pins list ここから -----*/}
       <section className="mt-6">
         <div className="mb-2 flex items-end justify-between">
           <h2 className="text-[13px] font-medium text-zinc-800">ピン一覧</h2>
@@ -166,7 +228,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
                 >
                   <div className="mb-2 text-[12px] text-zinc-500">Day1 昼</div>
 
-                  <div className="flex h-[160px] items-center justify-center rounded-xl bg-zinc-100 text-[12px] text-zinc-400">
+                  <div className="flex h-[160px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
                     PHOTO #{pin.id}
                   </div>
 
@@ -189,7 +251,7 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
         </div>
       </section>
 
-      {/*----- モーダル -----*/}
+      {/*------- モーダルここから -------*/}
       {modalPinId && (
         <div className="fixed inset-0 z-50 ">
           {/* overlay */}
@@ -205,13 +267,14 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
             <div className="flex items-start justify-between">
               <div>
                 <div>
-                  <div className="text-[16px] font-medium text-zinc-900">
+                  {/* <div className="text-[16px] font-medium text-zinc-900">
                     {activePin?.location_name?.trim()
                       ? activePin.location_name
                       : "出来事"}
+                  </div> */}
+                  <div className="text-[14px] py-2 font-semibold text-zinc-700">
+                    ピンの編集
                   </div>
-                  {/* day/time（いまは仮） */}
-                  <div className="mt-1 text-[12px] text-zinc-500">Day1　昼</div>
                 </div>
               </div>
 
@@ -227,9 +290,12 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
 
             {/*----- モーダルの中身 -----*/}
             {/* space-y-4 → 子要素どうしを縦に4px（Tailwind基準で1rem）ずつ間隔を空ける */}
-            <div className="mt-4 space-y-4">
+            <div className=" space-y-2">
+              {/* day/time（いまは仮） */}
+              <div className="text-[12px] text-zinc-500">Day1　昼</div>
+
               {/* photo */}
-              <div className="overflow-hidden rounded-xl bg-zinc-100">
+              <div className="overflow-hidden rounded-sm bg-zinc-100">
                 <div className="relative aspect-[16/9] w-full">
                   {activePin?.photo_url ? (
                     <img
@@ -270,13 +336,13 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
                   value={editOneLiner}
                   onChange={(e) => setEditOneLiner(e.target.value)}
                   placeholder="未来の自分へのメモ"
-                  rows={4}
+                  rows={3}
                   className="mt-1 w-full resize-none rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
                 />
               </div>
 
               {/* actions */}
-              <div className="pt-1 space-y-2">
+              <div className="pt-1 space-y-3">
                 <button
                   type="button"
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
@@ -285,13 +351,42 @@ export default function TripEditClient({ tripId }: { tripId: string }) {
                   位置を編集
                 </button>
 
-                <button
-                  type="button"
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
-                  onClick={() => alert("順番を変更（未実装）")}
-                >
-                  順番を変更
-                </button>
+                {/* 順番を変更（入れ替え） */}
+                <div className="pt-2">
+                  <div className="grid grid-cols-3 items-center gap-2">
+                    <button
+                      type="button"
+                      className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
+                      onClick={() => swapInModal("prev")}
+                      disabled={modalIndex == null || modalIndex <= 0}
+                      aria-label="前と入れ替え"
+                    >
+                      <ChevronLeft size={18} strokeWidth={2} />
+                    </button>
+
+                    <div className="text-center text-[11px] text-zinc-400">
+                      {modalIndex != null
+                        ? `${modalIndex + 1} / ${pins.length}`
+                        : "- / -"}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
+                      onClick={() => swapInModal("next")}
+                      disabled={
+                        modalIndex == null || modalIndex >= pins.length - 1
+                      }
+                      aria-label="次と入れ替え"
+                    >
+                      <ChevronRight size={18} strokeWidth={2} />
+                    </button>
+                  </div>
+
+                  <div className="text-center text-[11px] text-zinc-500">
+                    順番を入れ替え
+                  </div>
+                </div>
               </div>
 
               {/* save */}

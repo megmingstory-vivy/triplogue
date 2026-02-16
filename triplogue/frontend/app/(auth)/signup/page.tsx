@@ -5,105 +5,171 @@
 
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getSupabaseClient } from "@/lib/supabase/client"; // Supabase認証APIを使う
+import { useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { UserPlus } from "lucide-react";
 
 export default function SignupPage() {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false); // loading：登録中かどうか（ボタン無効化・文言切り替え）
 
+  const [isLoading, setIsLoading] = useState(false); // loading：登録中かどうか（ボタン無効化・文言切り替え）
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null); // message：成功後の案内文（確認メールなど）
 
+  const canSubmit =
+    email.trim().length > 0 && password.length > 0 && !isLoading;
+
   // ボタンを押したときに呼ばれる 非同期処理
   const handleSignup = async () => {
-    // 前回のエラー・メッセージを消す
+    if (!canSubmit) return;
+
     setError(null);
     setMessage(null);
-    setLoading(true);
+    setIsLoading(true);
 
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setError("環境変数（Supabase URL/KEY）が設定されていません。");
-      return;
-    }
-
-    // Supabase に登録を依頼「この email と password でユーザーを作ってください」
     try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        setError("環境変数（Supabase URL/KEY）が設定されていません。");
+        return;
+      }
+
+      // Supabase に登録を依頼「この email と password でユーザーを作ってください」
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: email.trim(),
         password,
       });
 
-      // エラーがあったら即終了
       if (error) {
         setError(error.message);
         return;
       }
 
-      // Supabaseの「メール確認」設定次第で挙動が分かれます
-      // - 確認OFF: data.session が入り、そのままログイン状態になりやすい
-      // - 確認ON : data.session が null になり、確認メールが必要
+      // メール確認OFF: sessionが入り、そのままログイン状態
       if (data.session) {
-        router.push("/trips");
+        router.replace("/");
+        router.refresh();
         return;
       }
 
+      // メール確認ON: sessionがnull → 確認案内
       setMessage(
         "確認メールを送信しました。メール内のリンクを開いて登録を完了してください。",
       );
-      // 成功でも失敗でも「登録中…」状態を解除
+    } catch (e) {
+      setError("登録に失敗しました。時間をおいて再度お試しください。");
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
   return (
-    <main style={{ maxWidth: 420, margin: "40px auto", padding: 16 }}>
-      <h1 style={{ fontSize: 24, marginBottom: 16 }}>新規登録</h1>
+    <main className="min-h-dvh bg-zinc-50 px-4">
+      {/* ログインと同じ“見え方”にするなら、ここも同じ方針に */}
+      <div className="mx-auto flex min-h-dvh w-full max-w-md items-start pt-20">
+        <div className="w-full">
+          {/* タイトル */}
+          <div className="mb-6">
+            <div className="text-sm font-semibold text-zinc-900">Triplogue</div>
+            <h1 className="mt-2 text-xl font-semibold text-zinc-900">
+              新規登録
+            </h1>
+            <p className="mt-2 text-sm text-zinc-600">
+              はじめる準備を整えます。
+            </p>
+          </div>
 
-      <label style={{ display: "block", marginBottom: 8 }}>
-        メールアドレス
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-          style={{ width: "100%", padding: 8, marginTop: 4 }}
-        />
-      </label>
+          {/* カード */}
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            {/* エラー */}
+            {error && (
+              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {error}
+              </div>
+            )}
 
-      <label style={{ display: "block", marginBottom: 12 }}>
-        パスワード
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="8文字以上推奨"
-          style={{ width: "100%", padding: 8, marginTop: 4 }}
-        />
-      </label>
+            {/* メッセージ */}
+            {message && (
+              <div className="mb-4 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700">
+                {message}
+              </div>
+            )}
 
-      {/* 登録中は押せない・未入力でも押せないボタン */}
-      <button
-        onClick={handleSignup}
-        disabled={loading || !email || !password}
-        style={{ width: "100%", padding: 10 }}
-      >
-        {loading ? "登録中..." : "登録する"}
-      </button>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600">
+                  メールアドレス
+                </label>
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="trip@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-zinc-300 focus:ring-4 focus:ring-zinc-100"
+                />
+              </div>
 
-      {error && <p style={{ marginTop: 12 }}>{error}</p>}
-      {message && <p style={{ marginTop: 12 }}>{message}</p>}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600">
+                  パスワード
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="8文字以上推奨"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleSignup();
+                  }}
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none transition focus:border-zinc-300 focus:ring-4 focus:ring-zinc-100"
+                />
+                <p className="mt-2 text-xs text-zinc-500">
+                  登録後、メール確認が必要な場合があります。
+                </p>
+              </div>
 
-      <p style={{ marginTop: 16 }}>
-        すでにアカウントがありますか？ <Link href="/login">ログインへ</Link>
-      </p>
+              {/* 登録中は押せない・未入力でも押せないボタン */}
+              <button
+                type="button"
+                onClick={handleSignup}
+                disabled={!canSubmit}
+                className={[
+                  "mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium",
+                  "transition",
+                  canSubmit
+                    ? "bg-zinc-900 text-white hover:bg-zinc-800"
+                    : "cursor-not-allowed bg-zinc-200 text-zinc-500",
+                ].join(" ")}
+              >
+                <UserPlus size={18} />
+                {isLoading ? "登録中…" : "登録する"}
+              </button>
+
+              <div className="pt-2 text-center text-sm text-zinc-600">
+                すでにアカウントがありますか？{" "}
+                <Link
+                  href="/login"
+                  className="font-medium text-zinc-900 hover:opacity-70"
+                >
+                  ログインへ
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-4 text-center text-xs text-zinc-500">
+            続行することで、サービスの利用に同意したものとみなします。
+          </p>
+        </div>
+      </div>
     </main>
   );
 }

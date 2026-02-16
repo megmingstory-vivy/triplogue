@@ -1,7 +1,6 @@
 //------ やること ------//
 // ・ ナビゲーション全体
 // ・ ログアウト処理
-
 "use client";
 
 import { useState } from "react";
@@ -26,9 +25,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const title = getTitle(pathname);
 
-  const supabase = getSupabaseClient();
-
   const handleLogout = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      // env未設定でもビルドは落とさない
+      router.push("/login");
+      return;
+    }
+
     await supabase.auth.signOut();
     router.push("/login");
   };

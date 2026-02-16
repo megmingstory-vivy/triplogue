@@ -4,11 +4,15 @@
 # pins router に “Supabase接続 + 本物のINSERT/SELECT” を入れた形
 # ※ sb は main.py などで create_client(SERVICE_ROLE) を作って注入する
 
+import os
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi.encoders import jsonable_encoder
+
+# 2/16追記
+from pydantic import BaseModel, Field
 
 from app.dep.auth import get_current_user
 
@@ -17,6 +21,9 @@ from app.dep.auth import get_current_user
 # =========================================
 router = APIRouter(prefix="/api/trips/{trip_id}/pins", tags=["pins"])
 
+# =========================================
+# Supabase client 注入
+# =========================================
 _sb = None
 
 
@@ -28,9 +35,29 @@ def set_supabase_client(sb):
 def _require_sb():
     if _sb is None:
         raise RuntimeError(
-            "Supabase client is not set. Call trip_pins.set_supabase_client(sb) in main.py"
+            "Supabase client is not set. Call set_supabase_client(sb) in main.py"
         )
     return _sb
+
+
+# =========================================
+# Supabase接続情報（環境変数）
+# =========================================
+SUPABASE_URL = os.environ.get("SUPABASE_URL")
+if not SUPABASE_URL:
+    raise RuntimeError("SUPABASE_URL is not set in environment")
+
+
+# =========================================================
+# 追加: Public URL組み立て（GET/POSTでも photo_url_w1200 を返すため）
+# =========================================================
+PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL}/storage/v1/object/public/photos"  # 追加
+
+
+def build_photo_url(key: Optional[str]) -> Optional[str]:  # 追加
+    if not key:
+        return None
+    return f"{PHOTOS_PUBLIC_BASE}/{key.lstrip('/')}"
 
 
 # =========================================
@@ -42,6 +69,9 @@ class PinCreate(BaseModel):
     lat: Optional[float] = None
     lng: Optional[float] = None
     photo_url: Optional[str] = None
+
+    # 追加: 場所名（nullable + バリデーション）
+    location_name: Optional[str] = Field(default=None, max_length=200)  # 追加
 
 
 # =========================================
@@ -178,6 +208,8 @@ async def create_pin(
         "trip_id": trip_id,
         "one_liner": body.one_liner,
         "photo_url": body.photo_url,
+        # 追加: location_name を保存
+        "location_name": body.location_name,  # 追加
         "occurred_at": occurred_iso,
         "lat": body.lat,
         "lng": body.lng,
@@ -188,7 +220,12 @@ async def create_pin(
 
     ins = sb.table("pins").insert(payload).execute()
     if ins.data:
-        return ins.data[0]
+        row = ins.data[0]
+
+        # 追加: photo_url_w1200 を返す（keyがある時だけURLが入る）
+        row["photo_url_w1200"] = build_photo_url(row.get("photo_key_w1200"))  # 追加
+
+        return jsonable_encoder(row)
 
     raise HTTPException(status_code=400, detail="Insert failed")
 
@@ -226,4 +263,9 @@ async def list_pins(
         .execute()
     )
 
-    return res.data or []
+    rows = res.data or []
+
+    for row in rows:
+        row["photo_url_w1200"] = build_photo_url(row.get("photo_key_w1200"))
+
+    return jsonable_encoder(rows)

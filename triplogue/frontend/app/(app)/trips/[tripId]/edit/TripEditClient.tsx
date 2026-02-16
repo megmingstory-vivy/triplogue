@@ -12,6 +12,7 @@ import { Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import MapPanel from "./_components/MapPanel";
 
 // 並び替え用（「配列の中の2つの要素を入れ替える関数」）
 function swap<T>(arr: T[], i: number, j: number) {
@@ -35,6 +36,8 @@ export default function TripEditClient({
       location_name: string | null;
       one_liner: string | null;
       photo_url: string | null;
+      lat: number;
+      lng: number;
     }[]
   >([
     {
@@ -42,6 +45,8 @@ export default function TripEditClient({
       location_name: "海の見えるベンチ",
       one_liner: "風が強かった",
       photo_url: null,
+      lat: 35.681236,
+      lng: 139.767125,
     },
     {
       id: "2",
@@ -49,12 +54,16 @@ export default function TripEditClient({
       one_liner: null,
       photo_url:
         "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+      lat: 35.6895,
+      lng: 139.6917,
     },
     {
       id: "3",
       location_name: "宿の部屋",
       one_liner: "静かな夜",
       photo_url: null,
+      lat: 35.6762,
+      lng: 139.6503,
     },
   ]);
 
@@ -172,12 +181,14 @@ export default function TripEditClient({
         </div>
       </header>
 
+      <MapPanel pins={pins} />
+      {/* 下記を上記に差し替えで地図表示2/16さいとみ */}
       {/* Map strip (placeholder) */}
-      <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
+      {/* <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
         <div className="aspect-[16/6] w-full rounded-xl flex items-center justify-center text-[12px] text-zinc-400">
           MAP（placeholder）
         </div>
-      </section>
+      </section> */}
 
       {/* Upload CTA (lucide) */}
       <div className="mt-3">

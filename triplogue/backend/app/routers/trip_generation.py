@@ -93,20 +93,20 @@ def parse_iso(s):
 
 
 def subscription_is_active(sb: Client, user_id: str) -> bool:
-    """“サブスク有効ユーザーか” の判定（active / trialing）"""
+    now_iso = _now_iso()
     res = (
         sb.table("subscriptions")
         .select("id")
         .eq("user_id", user_id)
         .in_("status", ["active", "trialing"])
+        .gt("current_period_end", now_iso)
         .limit(1)
         .execute()
     )
-    rows = getattr(res, "data", None) or []
-    return len(rows) > 0
+    return len(getattr(res, "data", None) or []) > 0
 
 
-def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
+def ensure_access_and_maybe_stamp(sb: Client, user_id: str,  trip: dict):
     """
     許可条件:
       - trip.is_free_readable == True

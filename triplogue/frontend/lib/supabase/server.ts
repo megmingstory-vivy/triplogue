@@ -1,23 +1,25 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
+type CookieLike = { name: string; value: string };
+
+// Next のバージョン差分を吸収するため、必要な形だけを定義
+type CookieStoreCompat = {
+  getAll?: () => CookieLike[];
+  entries?: () => IterableIterator<[string, string]>;
+};
+
 export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
+  const compat = cookieStore as unknown as CookieStoreCompat;
 
-  const getAllCookies = () => {
-    // Nextのバージョン差分に対応
+  const getAllCookies = (): CookieLike[] => {
     // 1) getAll がある場合
-    // @ts-expect-error -- runtime feature check
-    if (typeof cookieStore.getAll === "function") return cookieStore.getAll();
+    if (typeof compat.getAll === "function") return compat.getAll();
 
     // 2) entries がある場合
-    // @ts-expect-error -- runtime feature check
-    if (typeof cookieStore.entries === "function") {
-      // @ts-expect-error -- runtime feature check
-      return Array.from(cookieStore.entries()).map(([name, value]) => ({
-        name,
-        value,
-      }));
+    if (typeof compat.entries === "function") {
+      return Array.from(compat.entries()).map(([name, value]) => ({ name, value }));
     }
 
     return [];

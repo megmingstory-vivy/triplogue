@@ -9,9 +9,21 @@
 "use client";
 
 import { Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { useRef, useState, useMemo } from "react";
+import { useRef, useEffect, useState, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import MapPanel from "./_components/MapPanel";
+import { getSupabaseClient } from "@/lib/supabase/client";
+
+// 地図ピンDBのGETで描画pins 型2/17さいとみ
+type Pin = {
+  id: string;
+  location_name: string | null;
+  one_liner: string | null;
+  photo_url: string | null;
+  lat: number;
+  lng: number;
+};
 
 // 並び替え用（「配列の中の2つの要素を入れ替える関数」）
 function swap<T>(arr: T[], i: number, j: number) {
@@ -27,36 +39,120 @@ export default function TripEditClient({
 }) {
   const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
   const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
+  const [pins, setPins] = useState<Pin[]>([]); // ダミーデータ削除して初期値を [] にする
 
-  // ダミーのデータ
-  const [pins, setPins] = useState<
-    {
-      id: string;
-      location_name: string | null;
-      one_liner: string | null;
-      photo_url: string | null;
-    }[]
-  >([
-    {
-      id: "1",
-      location_name: "海の見えるベンチ",
-      one_liner: "風が強かった",
-      photo_url: null,
-    },
-    {
-      id: "2",
-      location_name: null,
-      one_liner: null,
-      photo_url:
-        "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-    },
-    {
-      id: "3",
-      location_name: "宿の部屋",
-      one_liner: "静かな夜",
-      photo_url: null,
-    },
-  ]);
+  // ダミーのデータ 上記のuseStateへ変更2/17さいとみ
+  // const [pins, setPins] = useState<
+  //   {
+  //     id: string;
+  //     location_name: string | null;
+  //     one_liner: string | null;
+  //     photo_url: string | null;
+  //     lat: number;
+  //     lng: number;
+  //   }[]
+  // >([
+  //   {
+  //     id: "1",
+  //     location_name: "海の見えるベンチ",
+  //     one_liner: "風が強かった",
+  //     photo_url: null,
+  //     lat: 35.681236,
+  //     lng: 139.767125,
+  //   },
+  //   {
+  //     id: "2",
+  //     location_name: null,
+  //     one_liner: null,
+  //     photo_url:
+  //       "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  //     lat: 35.6895,
+  //     lng: 139.6917,
+  //   },
+  //   {
+  //     id: "3",
+  //     location_name: "宿の部屋",
+  //     one_liner: "静かな夜",
+  //     photo_url: null,
+  //     lat: 35.6762,
+  //     lng: 139.6503,
+  //   },
+  // ]);
+
+  // useEffect で GET して setPins(rows)
+  useEffect(() => {
+    if (!_tripId || _tripId === "undefined") return;
+
+    (async () => {
+      const sb = getSupabaseClient();
+      if (!sb) return;
+
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+
+      const res = await fetch(
+        `http://127.0.0.1:8000/api/trips/${_tripId}/pins`,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      if (!res.ok) {
+        console.error("GET pins failed");
+        return;
+      }
+
+      const rows = await res.json();
+      setPins(rows);
+    })();
+  }, [_tripId]);
+
+  // 地図でPOST を呼ぶ関数を追加2/17さいとみ
+  async function createPinByMapClick(tripId: string, lat: number, lng: number) {
+    // 🔒 tripId ガード 2/17ayaka追記
+    if (!tripId || tripId === "undefined") {
+      throw new Error("Invalid tripId");
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error("Supabase client not initialized");
+
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+
+    const token = data.session?.access_token;
+    if (!token) throw new Error("No access_token (ログインしてない)");
+
+    // 2/17ayaka追記（API_BASE を env から取る）
+    const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (!API_BASE) throw new Error("API base URL not set");
+
+    // 2/17ayaka変更
+    const res = await fetch(`${API_BASE}/api/trips/${tripId}/pins`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        one_liner: "Pinned", // 空だと422になる可能性あるので安全策
+        location_name: null,
+        lat,
+        lng,
+        photo_url: null,
+      }),
+    });
+
+    const text = await res.text();
+    if (!res.ok) {
+      // 2/17ayaka追記
+      console.error("POST pins failed:", res.status, text);
+      throw new Error(`HTTP ${res.status}: ${text}`);
+    }
+    return JSON.parse(text);
+  }
 
   //-------------------------//
   //         モーダル
@@ -172,12 +268,26 @@ export default function TripEditClient({
         </div>
       </header>
 
+      <MapPanel
+        pins={pins}
+        onMapClick={async ({ lat, lng }) => {
+          try {
+            const created = await createPinByMapClick(_tripId, lat, lng);
+            setPins((prev) => [...prev, created]);
+          } catch (e) {
+            console.error(e);
+            alert("ピン保存に失敗しました");
+          }
+        }}
+      />
+
+      {/* 下記を上記に差し替えで地図表示2/16さいとみ */}
       {/* Map strip (placeholder) */}
-      <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
+      {/* <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
         <div className="aspect-[16/6] w-full rounded-xl flex items-center justify-center text-[12px] text-zinc-400">
           MAP（placeholder）
         </div>
-      </section>
+      </section> */}
 
       {/* Upload CTA (lucide) */}
       <div className="mt-3">

@@ -3,6 +3,10 @@ import os
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
+
+# ============================================================================
+# 2/16追記さいとみ地図
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from pydantic import BaseModel, Field
 from supabase import create_client
@@ -13,11 +17,25 @@ from app.dep.auth import get_current_user
 from app.routers import photos_import, pins, trip_pins, trips
 from app.routers.me import router as me_router
 
-# ============================================================================
-
 load_dotenv()
 
 app = FastAPI()
+
+# 2/16追記さいとみ地図
+# 2/17 ayaka追記
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 # Supabase（サーバ専用キー）
 sb = create_client(

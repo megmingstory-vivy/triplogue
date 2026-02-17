@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import PlansModal from "@/components/plans/PlansModal";
-import Button from "@/components/ui/Button";
+import Button from "@/components/ui/button";
 
 type Props = {
   ctaLabel: string;

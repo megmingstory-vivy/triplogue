@@ -5,6 +5,11 @@
 
 import ReadTripPage from "./ReadTripPage";
 
-export default function Page({ params }: { params: { tripId: string } }) {
-  return <ReadTripPage tripId={params.tripId} />;
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ tripId: string }>;
+}) {
+  const { tripId } = await params;
+  return <ReadTripPage tripId={tripId} />;
 }

@@ -3,7 +3,6 @@ import { createServerClient } from "@supabase/ssr";
 
 type CookieLike = { name: string; value: string };
 
-// Next のバージョン差分を吸収するため、必要な形だけを定義
 type CookieStoreCompat = {
   getAll?: () => CookieLike[];
   entries?: () => IterableIterator<[string, string]>;
@@ -14,10 +13,8 @@ export async function createSupabaseServerClient() {
   const compat = cookieStore as unknown as CookieStoreCompat;
 
   const getAllCookies = (): CookieLike[] => {
-    // 1) getAll がある場合
     if (typeof compat.getAll === "function") return compat.getAll();
 
-    // 2) entries がある場合
     if (typeof compat.entries === "function") {
       return Array.from(compat.entries()).map(([name, value]) => ({ name, value }));
     }

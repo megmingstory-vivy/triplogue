@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
@@ -36,6 +37,7 @@ def get_sb() -> Client:
 # ----------------------------
 # Utils
 # ----------------------------
+
 
 @router.get("/ping")
 def ping():
@@ -88,6 +90,7 @@ def parse_iso(s):
 # ----------------------------
 # Subscription / Access Control
 # ----------------------------
+
 
 def subscription_is_active(sb: Client, user_id: str) -> bool:
     """“サブスク有効ユーザーか” の判定（active / trialing）"""
@@ -153,6 +156,7 @@ def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
 # Read
 # ----------------------------
 
+
 @router.get("/{trip_id}/read")
 def read_trip(
     trip_id: str,
@@ -206,6 +210,7 @@ def read_trip(
 # ----------------------------
 # Generate
 # ----------------------------
+
 
 @router.post("/{trip_id}/generate")
 def generate_trip(
@@ -292,6 +297,7 @@ def generate_trip(
 # ----------------------------
 # Regenerate
 # ----------------------------
+
 
 @router.post("/{trip_id}/regenerate")
 def regenerate_trip(

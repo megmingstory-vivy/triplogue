@@ -14,7 +14,7 @@ from supabase import create_client
 from app.dep.auth import get_current_user
 
 # ====== ★2/14追記: photos_import を読み込む（importだけならこの位置でOK） ======
-from app.routers import photos_import, pins, trip_pins, trips, trip_generation
+from app.routers import photos_import, pins, trip_pins, trips
 from app.routers.me import router as me_router
 
 load_dotenv()

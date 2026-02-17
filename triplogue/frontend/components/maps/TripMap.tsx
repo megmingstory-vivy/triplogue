@@ -27,9 +27,13 @@ export default function TripMap({
   });
 
   const center = useMemo(() => {
-    if (pins.length > 0) {
-      return { lat: pins[0].lat, lng: pins[0].lng };
+    const first = pins.find(
+      (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
+    );
+    if (first) {
+      return { lat: first.lat, lng: first.lng };
     }
+
     return { lat: 35.681236, lng: 139.767125 }; // 東京駅 fallback
   }, [pins]);
 
@@ -45,21 +49,23 @@ export default function TripMap({
           if (!onMapClick) return;
           const lat = e.latLng?.lat();
           const lng = e.latLng?.lng();
-          if (lat && lng) onMapClick({ lat, lng });
+          if (lat != null && lng != null) onMapClick({ lat, lng });
         }}
       >
-        {pins.map((pin) => (
-          <Marker
-            key={pin.id}
-            position={{ lat: pin.lat, lng: pin.lng }}
-            onClick={() => onMarkerClick?.(pin.id)}
-            icon={
-              selectedPinId === pin.id
-                ? "http://maps.google.com/mapfiles/ms/icons/blue-dot.png"
-                : undefined
-            }
-          />
-        ))}
+        {pins
+          .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+          .map((pin) => (
+            <Marker
+              key={pin.id}
+              position={{ lat: pin.lat, lng: pin.lng }}
+              onClick={() => onMarkerClick?.(pin.id)}
+              icon={
+                selectedPinId === pin.id
+                  ? "http://maps.google.com/mapfiles/ms/icons/blue-dot.png"
+                  : undefined
+              }
+            />
+          ))}
       </GoogleMap>
     </div>
   );

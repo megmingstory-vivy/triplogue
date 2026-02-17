@@ -9,11 +9,21 @@
 "use client";
 
 import { Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { useRef, useState, useMemo } from "react";
+import { useRef, useEffect, useState, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import MapPanel from "./_components/MapPanel";
 import { getSupabaseClient } from "@/lib/supabase/client";
+
+// 地図ピンDBのGETで描画pins 型2/17さいとみ
+type Pin = {
+  id: string;
+  location_name: string | null;
+  one_liner: string | null;
+  photo_url: string | null;
+  lat: number;
+  lng: number;
+};
 
 // 並び替え用（「配列の中の2つの要素を入れ替える関数」）
 function swap<T>(arr: T[], i: number, j: number) {
@@ -29,44 +39,73 @@ export default function TripEditClient({
 }) {
   const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
   const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
+  const [pins, setPins] = useState<Pin[]>([]); // ダミーデータ削除して初期値を [] にする
 
-  // ダミーのデータ
-  const [pins, setPins] = useState<
-    {
-      id: string;
-      location_name: string | null;
-      one_liner: string | null;
-      photo_url: string | null;
-      lat: number;
-      lng: number;
-    }[]
-  >([
-    {
-      id: "1",
-      location_name: "海の見えるベンチ",
-      one_liner: "風が強かった",
-      photo_url: null,
-      lat: 35.681236,
-      lng: 139.767125,
-    },
-    {
-      id: "2",
-      location_name: null,
-      one_liner: null,
-      photo_url:
-        "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-      lat: 35.6895,
-      lng: 139.6917,
-    },
-    {
-      id: "3",
-      location_name: "宿の部屋",
-      one_liner: "静かな夜",
-      photo_url: null,
-      lat: 35.6762,
-      lng: 139.6503,
-    },
-  ]);
+  // ダミーのデータ 上記のuseStateへ変更2/17さいとみ
+  // const [pins, setPins] = useState<
+  //   {
+  //     id: string;
+  //     location_name: string | null;
+  //     one_liner: string | null;
+  //     photo_url: string | null;
+  //     lat: number;
+  //     lng: number;
+  //   }[]
+  // >([
+  //   {
+  //     id: "1",
+  //     location_name: "海の見えるベンチ",
+  //     one_liner: "風が強かった",
+  //     photo_url: null,
+  //     lat: 35.681236,
+  //     lng: 139.767125,
+  //   },
+  //   {
+  //     id: "2",
+  //     location_name: null,
+  //     one_liner: null,
+  //     photo_url:
+  //       "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+  //     lat: 35.6895,
+  //     lng: 139.6917,
+  //   },
+  //   {
+  //     id: "3",
+  //     location_name: "宿の部屋",
+  //     one_liner: "静かな夜",
+  //     photo_url: null,
+  //     lat: 35.6762,
+  //     lng: 139.6503,
+  //   },
+  // ]);
+
+  // useEffect で GET して setPins(rows)
+  useEffect(() => {
+    (async () => {
+      const sb = getSupabaseClient();
+      if (!sb) return;
+
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+
+      const res = await fetch(
+        `http://127.0.0.1:8000/api/trips/${_tripId}/pins`,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      if (!res.ok) {
+        console.error("GET pins failed");
+        return;
+      }
+
+      const rows = await res.json();
+      setPins(rows);
+    })();
+  }, [_tripId]);
 
   // 地図でPOST を呼ぶ関数を追加2/17さいとみ
   async function createPinByMapClick(tripId: string, lat: number, lng: number) {
@@ -216,37 +255,16 @@ export default function TripEditClient({
       <MapPanel
         pins={pins}
         onMapClick={async ({ lat, lng }) => {
-          const tempId = `tmp_${crypto.randomUUID()}`;
-
-          // ① 先にUIに追加（楽観的）
-          setPins((prev) => [
-            ...prev,
-            {
-              id: tempId,
-              location_name: null,
-              one_liner: null,
-              photo_url: null,
-              lat,
-              lng,
-            },
-          ]);
-
           try {
-            // ② サーバに保存
             const created = await createPinByMapClick(_tripId, lat, lng);
-
-            // ③ tempId を本物の id に置き換え
-            setPins((prev) =>
-              prev.map((p) => (p.id === tempId ? { ...p, id: created.id } : p)),
-            );
+            setPins((prev) => [...prev, created]);
           } catch (e) {
-            // ④ 失敗したら取り消す
-            setPins((prev) => prev.filter((p) => p.id !== tempId));
-            alert("ピン保存に失敗しました（未保存）");
             console.error(e);
+            alert("ピン保存に失敗しました");
           }
         }}
       />
+
       {/* 下記を上記に差し替えで地図表示2/16さいとみ */}
       {/* Map strip (placeholder) */}
       {/* <section className=" rounded-sm border border-zinc-200 bg-zinc-50">

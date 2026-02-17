@@ -256,6 +256,71 @@ export default function TripEditClient({
     setCurrentIndex(index);
   };
 
+  // ===============================
+  // ピンのPATCH
+  // ===============================
+  const handleSave = async (pinId: string) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      alert("Supabase client not initialized");
+      return;
+    }
+
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) {
+      alert("ログイン情報が取れませんでした");
+      return;
+    }
+
+    // ★モーダルで編集してる値を使う
+    const patch: Record<string, unknown> = {};
+    if (editOneLiner !== (activePin?.one_liner ?? ""))
+      patch.one_liner = editOneLiner;
+    if (editLocation !== (activePin?.location_name ?? ""))
+      patch.location_name = editLocation;
+
+    // 何も変えてないなら送らない（バックエンドが400返すため）
+    if (Object.keys(patch).length === 0) {
+      alert("変更がありません");
+      return;
+    }
+
+    console.log("PATCH url", `http://127.0.0.1:8000/api/pins/${pinId}`, patch);
+
+    const res = await fetch(`http://127.0.0.1:8000/api/pins/${pinId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(patch),
+    });
+
+    if (!res.ok) {
+      console.error(await res.text());
+      alert("更新失敗");
+      return;
+    }
+
+    const updated = await res.json();
+
+    // pins state 更新
+    setPins((prev) =>
+      prev.map((p) => (p.id === pinId ? { ...p, ...updated } : p)),
+    );
+
+    // 下書きクリア（任意）
+    setDraftByPinId((prev) => {
+      const next = { ...prev };
+      delete next[pinId];
+      return next;
+    });
+
+    // モーダル閉じる（任意）
+    closeModal();
+  };
+
   return (
     <main className="mx-auto min-h-dvh max-w-[680px] px-4 pb-10 lg:px-6">
       {/* Header */}
@@ -508,11 +573,16 @@ export default function TripEditClient({
                   type="button"
                   className="w-full rounded-xl bg-zinc-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-zinc-800"
                   onClick={() => {
-                    // TODO: API 保存に差し替え
-                    alert("保存（未実装）");
-                    // 保存したら閉じるのが自然
-                    // closeModal();
+                    if (!modalPinId) return;
+                    handleSave(modalPinId);
                   }}
+                  // 上記に返させて2/17さいとみ
+                  // onClick={() => {
+                  //   // TODO: API 保存に差し替え
+                  //   alert("保存（未実装）");
+                  //   // 保存したら閉じるのが自然
+                  //   // closeModal();
+                  // }}
                 >
                   保存
                 </button>

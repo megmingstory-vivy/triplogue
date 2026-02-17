@@ -13,6 +13,7 @@ import { useRef, useState, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import MapPanel from "./_components/MapPanel";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 // 並び替え用（「配列の中の2つの要素を入れ替える関数」）
 function swap<T>(arr: T[], i: number, j: number) {
@@ -66,6 +67,37 @@ export default function TripEditClient({
       lng: 139.6503,
     },
   ]);
+
+  // 地図でPOST を呼ぶ関数を追加2/17さいとみ
+  async function createPinByMapClick(tripId: string, lat: number, lng: number) {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error("Supabase client not initialized");
+
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+
+    const token = data.session?.access_token;
+    if (!token) throw new Error("No access_token (ログインしてない)");
+
+    const res = await fetch(`http://127.0.0.1:8000/api/trips/${tripId}/pins`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        one_liner: "Pinned", // 空だと422になる可能性あるので安全策
+        location_name: null,
+        lat,
+        lng,
+        photo_url: null,
+      }),
+    });
+
+    const text = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${text}`);
+    return JSON.parse(text);
+  }
 
   //-------------------------//
   //         モーダル
@@ -183,11 +215,14 @@ export default function TripEditClient({
 
       <MapPanel
         pins={pins}
-        onMapClick={({ lat, lng }) => {
+        onMapClick={async ({ lat, lng }) => {
+          const tempId = `tmp_${crypto.randomUUID()}`;
+
+          // ① 先にUIに追加（楽観的）
           setPins((prev) => [
             ...prev,
             {
-              id: crypto.randomUUID(),
+              id: tempId,
               location_name: null,
               one_liner: null,
               photo_url: null,
@@ -195,9 +230,23 @@ export default function TripEditClient({
               lng,
             },
           ]);
+
+          try {
+            // ② サーバに保存
+            const created = await createPinByMapClick(_tripId, lat, lng);
+
+            // ③ tempId を本物の id に置き換え
+            setPins((prev) =>
+              prev.map((p) => (p.id === tempId ? { ...p, id: created.id } : p)),
+            );
+          } catch (e) {
+            // ④ 失敗したら取り消す
+            setPins((prev) => prev.filter((p) => p.id !== tempId));
+            alert("ピン保存に失敗しました（未保存）");
+            console.error(e);
+          }
         }}
       />
-
       {/* 下記を上記に差し替えで地図表示2/16さいとみ */}
       {/* Map strip (placeholder) */}
       {/* <section className=" rounded-sm border border-zinc-200 bg-zinc-50">

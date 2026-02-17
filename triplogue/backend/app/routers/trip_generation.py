@@ -106,7 +106,7 @@ def subscription_is_active(sb: Client, user_id: str) -> bool:
     return len(getattr(res, "data", None) or []) > 0
 
 
-def ensure_access_and_maybe_stamp(sb: Client, user_id: str,  trip: dict):
+def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
     """
     許可条件:
       - trip.is_free_readable == True

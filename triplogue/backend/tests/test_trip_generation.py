@@ -2,12 +2,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.dep.auth import get_current_user
 from app.routers.trip_generation import (
-    router,  # ←これを使う
     ensure_access_and_maybe_stamp,
     get_sb,
+    router,  # ←これを使う
 )
-from app.dep.auth import get_current_user
+
 
 # ----------------------------
 # Fake Supabase（最低限）
@@ -110,32 +111,13 @@ class FakeSupabase:
         return rows
 
 
-class FakeSupabase:
-    def __init__(self, trips=None, subscriptions=None, pins=None):
-        self.trips = trips or []
-        self.subscriptions = subscriptions or []
-        self.pins = pins or []
-
-    def table(self, name: str):
-        return FakeQuery(self, name)
-
-    def _filter(self, table: str, filters):
-        rows = list(getattr(self, table))
-        for kind, col, val in filters:
-            if kind == "eq":
-                rows = [r for r in rows if r.get(col) == val]
-            elif kind == "in":
-                rows = [r for r in rows if r.get(col) in val]
-        return rows
-
-
 # ----------------------------
 # 共通fixture
 # ----------------------------
 @pytest.fixture
 def app():
     a = FastAPI()
-    a.include_router(router)  
+    a.include_router(router)
     return a
 
 

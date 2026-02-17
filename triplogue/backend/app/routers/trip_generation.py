@@ -1,0 +1,375 @@
+from datetime import datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException
+from supabase import Client
+
+from app.dep.auth import get_current_user
+
+router = APIRouter(prefix="/api/trips", tags=["Trips"])
+
+# ----------------------------
+# Supabase injection (main.py から注入)
+# ----------------------------
+_sb: Client | None = None
+
+
+def set_supabase_client(sb: Client):
+    """
+    main.py から呼ばれる:
+      trips.set_supabase_client(sb)
+    """
+    global _sb
+    _sb = sb
+
+
+def get_sb() -> Client:
+    """
+    FastAPI Depends 用:
+      sb: Client = Depends(get_sb)
+    """
+    if _sb is None:
+        raise RuntimeError(
+            "Supabase client is not set. Call set_supabase_client(sb) in main.py before include_router."
+        )
+    return _sb
+
+
+# ----------------------------
+# Utils
+# ----------------------------
+
+@router.get("/ping")
+def ping():
+    """サーバーが生きてるか確認用"""
+    return {"ok": True}
+
+
+@router.get("/test")
+def test_supabase_connection(
+    current_user=Depends(get_current_user),
+    sb: Client = Depends(get_sb),
+):
+    """
+    Supabase接続ができているかを軽く確認するテスト用API。
+    - 認証が通るか（get_current_user）
+    - DBにクエリが通るか（get_sb）
+    """
+    try:
+        res = sb.table("trips").select("id,user_id").limit(1).execute()
+    except Exception:
+        raise HTTPException(status_code=500, detail="Supabase query failed")
+
+    rows = getattr(res, "data", None) or []
+    return {
+        "ok": True,
+        "user": {
+            "id": current_user.get("id"),
+            "email": current_user.get("email"),
+        },
+        "rows_count": len(rows),
+        "sample": rows[0] if len(rows) > 0 else None,
+    }
+
+
+def _now_iso() -> str:
+    """今の時間をISO形式で返す（UTC）"""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def parse_iso(s):
+    """ISO文字列をdatetimeにする（失敗したらNone）"""
+    if not s:
+        return None
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+# ----------------------------
+# Subscription / Access Control
+# ----------------------------
+
+def subscription_is_active(sb: Client, user_id: str) -> bool:
+    """“サブスク有効ユーザーか” の判定（active / trialing）"""
+    res = (
+        sb.table("subscriptions")
+        .select("id")
+        .eq("user_id", user_id)
+        .in_("status", ["active", "trialing"])
+        .limit(1)
+        .execute()
+    )
+    rows = getattr(res, "data", None) or []
+    return len(rows) > 0
+
+
+def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
+    """
+    許可条件:
+      - trip.is_free_readable == True
+      - または subscription 有効
+
+    無料枠:
+      - 実行時に先着2件だけ trips.is_free_readable=true を刻印
+    """
+    # 1) 既に無料解放されているならOK
+    if trip.get("is_free_readable") is True:
+        return True, trip
+
+    # 2) サブスク有効ならOK
+    if subscription_is_active(sb, user_id):
+        return True, trip
+
+    # 3) まだ無料枠が残ってるかカウント
+    count_res = (
+        sb.table("trips")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .eq("is_free_readable", True)
+        .execute()
+    )
+    free_count = getattr(count_res, "count", 0) or 0
+
+    if free_count < 2:
+        upd = (
+            sb.table("trips")
+            .update({"is_free_readable": True})
+            .eq("id", trip["id"])
+            .eq("user_id", user_id)
+            .select(
+                "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
+            )
+            .maybe_single()
+            .execute()
+        )
+        trip2 = getattr(upd, "data", None) or trip
+        return True, trip2
+
+    # 4) 無料枠もなく、サブスクもない
+    return False, trip
+
+
+# ----------------------------
+# Read
+# ----------------------------
+
+@router.get("/{trip_id}/read")
+def read_trip(
+    trip_id: str,
+    current_user=Depends(get_current_user),
+    sb: Client = Depends(get_sb),
+):
+    # 1) trip取得
+    try:
+        res = (
+            sb.table("trips")
+            .select(
+                "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
+            )
+            .eq("id", trip_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to fetch trip")
+
+    trip = getattr(res, "data", None)
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+
+    # 2) ownerチェック
+    if trip.get("user_id") != current_user.get("id"):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    # 3) 課金チェック + 無料枠刻印
+    try:
+        allowed, trip = ensure_access_and_maybe_stamp(sb, current_user["id"], trip)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to evaluate access control")
+
+    if not allowed:
+        raise HTTPException(status_code=402, detail="Subscription required")
+
+    # 4) stale判定
+    g = parse_iso(trip.get("generated_at"))
+    m = parse_iso(trip.get("last_material_at"))
+    is_stale = bool(g and m and m > g)
+
+    return {
+        "trip_id": trip.get("id"),
+        "is_locked": False,
+        "text": trip.get("generated_text") or "",
+        "has_updates_since_generated": is_stale,
+    }
+
+
+# ----------------------------
+# Generate
+# ----------------------------
+
+@router.post("/{trip_id}/generate")
+def generate_trip(
+    trip_id: str,
+    current_user=Depends(get_current_user),
+    sb: Client = Depends(get_sb),
+):
+    # 1) trip取得
+    try:
+        res = (
+            sb.table("trips")
+            .select(
+                "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
+            )
+            .eq("id", trip_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to fetch trip")
+
+    trip = getattr(res, "data", None)
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+
+    # 2) ownerチェック
+    if trip.get("user_id") != current_user.get("id"):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    # 3) 課金チェック + 無料枠刻印
+    try:
+        allowed, trip = ensure_access_and_maybe_stamp(sb, current_user["id"], trip)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to evaluate access control")
+
+    if not allowed:
+        raise HTTPException(status_code=402, detail="Subscription required")
+
+    # 4) MVP: archivedのみ
+    if trip.get("status") != "archived":
+        raise HTTPException(
+            status_code=409, detail="Trip must be archived to generate (MVP policy)"
+        )
+
+    # 5) pins取得
+    try:
+        pins_res = (
+            sb.table("pins")
+            .select("day_index,time_bucket,one_liner")
+            .eq("trip_id", trip_id)
+            .order("day_index", desc=False)
+            .order("time_bucket", desc=False)
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to fetch pins")
+
+    pins = getattr(pins_res, "data", None) or []
+    generated_text = f"Dummy summary for trip {trip_id} ({len(pins)} pins)"
+    generated_at = _now_iso()
+
+    # 6) 保存
+    try:
+        upd = (
+            sb.table("trips")
+            .update({"generated_text": generated_text, "generated_at": generated_at})
+            .eq("id", trip_id)
+            .eq("user_id", current_user["id"])
+            .select("id,generated_text,generated_at")
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to save generated text")
+
+    saved = getattr(upd, "data", None) or {}
+    return {
+        "trip_id": saved.get("id") or trip_id,
+        "generated_at": saved.get("generated_at") or generated_at,
+        "generated_text": saved.get("generated_text") or generated_text,
+    }
+
+
+# ----------------------------
+# Regenerate
+# ----------------------------
+
+@router.post("/{trip_id}/regenerate")
+def regenerate_trip(
+    trip_id: str,
+    current_user=Depends(get_current_user),
+    sb: Client = Depends(get_sb),
+):
+    # 1) trip取得
+    try:
+        res = (
+            sb.table("trips")
+            .select(
+                "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
+            )
+            .eq("id", trip_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to fetch trip")
+
+    trip = getattr(res, "data", None)
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+
+    # 2) ownerチェック
+    if trip.get("user_id") != current_user.get("id"):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    # 3) 課金チェック + 無料枠刻印
+    try:
+        allowed, trip = ensure_access_and_maybe_stamp(sb, current_user["id"], trip)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to evaluate access control")
+
+    if not allowed:
+        raise HTTPException(status_code=402, detail="Subscription required")
+
+    # 4) MVP: archivedのみ
+    if trip.get("status") != "archived":
+        raise HTTPException(
+            status_code=409, detail="Trip must be archived to regenerate (MVP policy)"
+        )
+
+    # 5) pins取得
+    try:
+        pins_res = (
+            sb.table("pins")
+            .select("day_index,time_bucket,one_liner")
+            .eq("trip_id", trip_id)
+            .order("day_index", desc=False)
+            .order("time_bucket", desc=False)
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to fetch pins")
+
+    pins = getattr(pins_res, "data", None) or []
+    generated_text = f"Dummy summary for trip {trip_id} ({len(pins)} pins)"
+    generated_at = _now_iso()
+
+    # 6) 保存
+    try:
+        upd = (
+            sb.table("trips")
+            .update({"generated_text": generated_text, "generated_at": generated_at})
+            .eq("id", trip_id)
+            .eq("user_id", current_user["id"])
+            .select("id,generated_text,generated_at")
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to save generated text")
+
+    saved = getattr(upd, "data", None) or {}
+    return {
+        "trip_id": saved.get("id") or trip_id,
+        "generated_at": saved.get("generated_at") or generated_at,
+        "generated_text": saved.get("generated_text") or generated_text,
+    }

@@ -8,10 +8,12 @@ import CardLink from "@/components/ui/CardLink";
 
 type TripStatus = "readable" | "waiting" | "active";
 
-const trips: { id: number; title: string; status: TripStatus }[] = [
-  { id: 1, title: "鎌倉旅行", status: "readable" },
-  { id: 2, title: "ヨーロッパ旅行", status: "waiting" },
-  { id: 3, title: "小樽散歩", status: "active" },
+const trips: { id: string; title: string; status: TripStatus }[] = [
+  {
+    id: "20c59874-692e-4a4e-9cc8-e726be344a7f",
+    title: "鎌倉旅行",
+    status: "readable",
+  },
 ];
 
 function statusBadge(status: TripStatus) {

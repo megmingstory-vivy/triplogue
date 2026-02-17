@@ -7,13 +7,13 @@ export async function createSupabaseServerClient() {
   const getAllCookies = () => {
     // Nextのバージョン差分に対応
     // 1) getAll がある場合
-    // @ts-expect-error runtime feature check
+    // @ts-expect-error -- runtime feature check
     if (typeof cookieStore.getAll === "function") return cookieStore.getAll();
 
     // 2) entries がある場合
-    // @ts-expect-error runtime feature check
+    // @ts-expect-error -- runtime feature check
     if (typeof cookieStore.entries === "function") {
-      // @ts-expect-error
+      // @ts-expect-error -- runtime feature check
       return Array.from(cookieStore.entries()).map(([name, value]) => ({
         name,
         value,

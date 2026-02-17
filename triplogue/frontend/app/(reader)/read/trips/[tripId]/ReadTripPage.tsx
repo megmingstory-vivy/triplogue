@@ -129,6 +129,11 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       setIsUpdating(false);
     }
   };
+  // tripIdがない場合のガード関数
+  const onGoEdit = () => {
+    if (!tripId || tripId === "undefined") return;
+    router.push(`/trips/${tripId}/edit`);
+  };
 
   return (
     <div className="min-h-dvh bg-white text-zinc-900">
@@ -252,14 +257,23 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
         </section>
 
         {/* Bottom CTA */}
+
         <div className="mt-24 border-t border-zinc-200 pt-10">
-          <button
-            type="button"
-            onClick={() => router.push(`/trips/${tripId}/edit`)} // TODO: 編集モードのルートに合わせて変更
-            className="w-full rounded-full border border-zinc-300 bg-zinc-50 px-4 py-3 text-[14px] text-zinc-800 hover:bg-zinc-100 active:bg-zinc-200"
-          >
-            旅の記録を見る
-          </button>
+          <div className="mt-24 border-t border-zinc-200 pt-10">
+            <button
+              type="button"
+              onClick={onGoEdit}
+              disabled={!tripId || tripId === "undefined"}
+              className={[
+                "w-full rounded-full border border-zinc-300 bg-zinc-50 px-4 py-3 text-[14px]",
+                tripId
+                  ? "text-zinc-800 hover:bg-zinc-100 active:bg-zinc-200"
+                  : "text-zinc-400 opacity-60 cursor-not-allowed",
+              ].join(" ")}
+            >
+              旅の記録を見る
+            </button>
+          </div>
         </div>
       </main>
     </div>

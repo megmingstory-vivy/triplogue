@@ -81,6 +81,8 @@ export default function TripEditClient({
 
   // useEffect で GET して setPins(rows)
   useEffect(() => {
+    if (!_tripId || _tripId === "undefined") return;
+
     (async () => {
       const sb = getSupabaseClient();
       if (!sb) return;
@@ -109,6 +111,11 @@ export default function TripEditClient({
 
   // 地図でPOST を呼ぶ関数を追加2/17さいとみ
   async function createPinByMapClick(tripId: string, lat: number, lng: number) {
+    // 🔒 tripId ガード 2/17ayaka追記
+    if (!tripId || tripId === "undefined") {
+      throw new Error("Invalid tripId");
+    }
+
     const supabase = getSupabaseClient();
     if (!supabase) throw new Error("Supabase client not initialized");
 
@@ -118,7 +125,12 @@ export default function TripEditClient({
     const token = data.session?.access_token;
     if (!token) throw new Error("No access_token (ログインしてない)");
 
-    const res = await fetch(`http://127.0.0.1:8000/api/trips/${tripId}/pins`, {
+    // 2/17ayaka追記（API_BASE を env から取る）
+    const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (!API_BASE) throw new Error("API base URL not set");
+
+    // 2/17ayaka変更
+    const res = await fetch(`${API_BASE}/api/trips/${tripId}/pins`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -134,7 +146,11 @@ export default function TripEditClient({
     });
 
     const text = await res.text();
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${text}`);
+    if (!res.ok) {
+      // 2/17ayaka追記
+      console.error("POST pins failed:", res.status, text);
+      throw new Error(`HTTP ${res.status}: ${text}`);
+    }
     return JSON.parse(text);
   }
 

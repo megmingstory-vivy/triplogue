@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Menu, Dot } from "lucide-react";
+import { Menu } from "lucide-react";
 
 type Props = {
   title: string;

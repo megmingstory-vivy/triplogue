@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import { Menu, Dot } from "lucide-react";
 
 type Props = {
   title: string;
@@ -43,7 +43,10 @@ export default function AppHeader({
                 >
                   Triplogue
                 </Link>
-                <span className="text-zinc-300">/</span>
+                <span className="mx-2 text-zinc-300 opacity-60 select-none">
+                  ｜
+                </span>
+
                 <h1 className="truncate text-[15px] font-semibold text-zinc-900">
                   {title}
                 </h1>

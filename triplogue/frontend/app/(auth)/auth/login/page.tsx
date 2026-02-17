@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
-export default function LoginPage() {
+function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
 
@@ -34,8 +34,9 @@ export default function LoginPage() {
       return;
     }
 
-    // ✅ ここが重要：元のURLへ戻る
+    // ✅ 元のURLへ戻る
     router.replace(redirectTo);
+    router.refresh(); // 任意：ログイン状態を即反映したいなら
   };
 
   return (
@@ -67,3 +68,10 @@ export default function LoginPage() {
   );
 }
 
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<main style={{ padding: 24 }}>Loading...</main>}>
+      <LoginInner />
+    </Suspense>
+  );
+}

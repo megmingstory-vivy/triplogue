@@ -2,14 +2,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-# ▼あなたのファイル位置に合わせてここだけ調整
-from app.routes.trip_generation import (
-    router as trip_router,
-    ensure_access_and_maybe_stamp,  # ルールテストで使う
-    get_sb,  # APIテストでDepends overrideする
+from app.routers.trip_generation import (
+    router,  # ←これを使う
+    ensure_access_and_maybe_stamp,
+    get_sb,
 )
-from app.dep.auth import get_current_user  # Depends overrideする
-
+from app.dep.auth import get_current_user
 
 # ----------------------------
 # Fake Supabase（最低限）
@@ -41,6 +39,10 @@ class FakeQuery:
         self.filters.append(("in", col, tuple(vals)))
         return self
 
+    def gt(self, col, val):  # ★追加
+        self.filters.append(("gt", col, val))
+        return self
+
     def limit(self, *_args, **_kwargs):
         return self
 
@@ -63,7 +65,6 @@ class FakeQuery:
 
             self._pending_update_values = None
 
-            # あなたのコードは maybe_single で dict を期待することが多い
             if len(rows) == 0:
                 return FakeResponse(data=None)
             if len(rows) == 1:
@@ -75,7 +76,6 @@ class FakeQuery:
         if self._count_exact:
             return FakeResponse(data=rows, count=len(rows))
 
-        # trips は maybe_single っぽく dict/None で返すことが多いので整形
         if self.table_name == "trips":
             if len(rows) == 0:
                 return FakeResponse(data=None)
@@ -83,6 +83,31 @@ class FakeQuery:
                 return FakeResponse(data=rows[0])
 
         return FakeResponse(data=rows)
+
+
+class FakeSupabase:
+    def __init__(self, trips=None, subscriptions=None, pins=None):
+        self.trips = trips or []
+        self.subscriptions = subscriptions or []
+        self.pins = pins or []
+
+    def table(self, name: str):
+        return FakeQuery(self, name)
+
+    def _filter(self, table: str, filters):
+        rows = list(getattr(self, table))
+        for kind, col, val in filters:
+            if kind == "eq":
+                rows = [r for r in rows if r.get(col) == val]
+            elif kind == "in":
+                rows = [r for r in rows if r.get(col) in val]
+            elif kind == "gt":  # ★追加
+                rows = [
+                    r
+                    for r in rows
+                    if r.get(col) is not None and str(r.get(col)) > str(val)
+                ]
+        return rows
 
 
 class FakeSupabase:
@@ -110,7 +135,7 @@ class FakeSupabase:
 @pytest.fixture
 def app():
     a = FastAPI()
-    a.include_router(trip_router)
+    a.include_router(router)  
     return a
 
 

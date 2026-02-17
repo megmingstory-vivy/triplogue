@@ -1,13 +1,21 @@
 type Props = {
   children: React.ReactNode;
   className?: string;
+  noPadding?: boolean; // ←追加
 };
 
-export default function Card({ children, className = "" }: Props) {
+export default function Card({
+  children,
+  className = "",
+  noPadding = false,
+}: Props) {
   return (
     <div
       className={[
-        "rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm",
+        "relative overflow-hidden rounded-2xl",
+        "border border-zinc-200 bg-white",
+        "shadow-[0_10px_28px_rgba(0,0,0,0.06)]",
+        noPadding ? "" : "p-4",
         className,
       ].join(" ")}
     >

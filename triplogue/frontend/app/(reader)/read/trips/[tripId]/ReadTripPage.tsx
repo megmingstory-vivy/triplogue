@@ -12,6 +12,7 @@
 import { useSearchParams } from "next/navigation"; // test用
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Button from "@/components/ui/button";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
 
 //--- このページで必要な情報をひとまとめにした “読み取り用モデル” ---//
@@ -21,6 +22,7 @@ type TripReadModel = {
   hasExiflessPhotos: boolean;
   isSubscribed: boolean; // サブスク判定（仮）
   isOnline: boolean; // オフライン判定（仮）
+  introLine: string; // 段落0（冒頭1行）
 };
 
 //--- EXIFなし注記 ---//
@@ -46,33 +48,45 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
   const isSubscribed = searchParams.get("sub") === "1"; // サブスク加入・未加入
   const isOnline = searchParams.get("online") !== "0"; // オフライン
   const hasExiflessPhotos = searchParams.get("exifless") === "1"; // EXIFなし写真あり
+  const hasText = searchParams.get("text") !== "0"; // test用: text=0 なら文章なし
 
   // ---- 仮データ（あとでAPIに差し替える）----
   const model: TripReadModel = useMemo(
     () => ({
       tripId,
-      generatedText: [
-        "朝、駅のホームで風が少し強かった。",
-        "昼は海沿いを歩いた。遠くで犬の鳴き声がした。",
-        "夕方、店先の光が増えてきて、足が自然に止まった。",
-        "夜、帰り道の途中で同じ看板を二度見た。",
-      ].join("\n\n"),
+      generatedText: hasText
+        ? [
+            "朝、駅のホームで風が少し強かった。",
+            "昼は海沿いを歩いた。遠くで犬の鳴き声がした。",
+            "夕方、店先の光が増えてきて、足が自然に止まった。",
+            "夜、帰り道の途中で同じ看板を二度見た。",
+          ].join("\n\n")
+        : "",
       hasExiflessPhotos,
       isSubscribed,
       isOnline,
+      introLine: "10月、鎌倉周辺の旅",
     }),
-    [tripId, hasExiflessPhotos, isSubscribed, isOnline],
+    [tripId, hasExiflessPhotos, isSubscribed, isOnline, hasText],
   );
 
-  //--- サブスク境界をつくる ---//
+  //----- サブスク境界をつくる -----//
   const allParagraphs = useMemo(
     () => splitParagraphs(model.generatedText),
     [model.generatedText],
   );
 
-  // ---- 更新フロー状態 ----
+  // ----- 本文があるか判定 ------//
+  const hasGeneratedText = allParagraphs.length > 0;
+
+  // ------ 更新フロー状態 ------//
   const [confirmOpen, setConfirmOpen] = useState(false); // confirmOpen = 確認UIを出すか
   const [isUpdating, setIsUpdating] = useState(false); // isUpdating = 更新中か（連打防止・本文操作禁止）
+
+  // ----- まとめる（生成）フロー状態 -----//
+  const [genModalOpen, setGenModalOpen] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const canGenerate = model.isOnline && !isGenerating;
 
   // オフラインでは更新を抑制（仕様：非表示 or 非活性）
   const canUpdate = model.isOnline && !isUpdating; //オンラインで更新中じゃないときだけ押せる
@@ -129,11 +143,96 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       setIsUpdating(false);
     }
   };
+
+  //----- 生成処理 -----//
+  const runGenerate = async () => {
+    setGenModalOpen(false);
+    setIsGenerating(true);
+
+    const minDuration = new Promise((r) => setTimeout(r, 1000));
+
+    try {
+      // TODO: API差し替え
+      const apiCall = new Promise<void>((resolve, reject) => {
+        setTimeout(() => {
+          const ok = true; // 失敗テストしたいとき false
+          ok ? resolve() : reject(new Error("failed"));
+        }, 600);
+      });
+
+      await Promise.all([minDuration, apiCall]);
+
+      topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+
+      // 本番ではここで generatedText を setState して表示を切り替える
+    } catch {
+      // 失敗時：静かに戻す（必要ならToast）
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   // tripIdがない場合のガード関数
   const onGoEdit = () => {
     if (!tripId || tripId === "undefined") return;
     router.push(`/trips/${tripId}/edit`);
   };
+
+  function GenerateConfirmModal({
+    open,
+    disabled,
+    onClose,
+    onConfirm,
+  }: {
+    open: boolean;
+    disabled: boolean;
+    onClose: () => void;
+    onConfirm: () => void;
+  }) {
+    if (!open) return null;
+
+    //----- モーダル GenerateConfirmModal -----//
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-5"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+          <div className="text-[15px] font-semibold text-zinc-900">
+            旅をまとめますか？
+          </div>
+
+          <div className="mt-3 text-[13px] leading-6 text-zinc-600">
+            写真と記録から、旅を文章にまとめます。
+            <br />
+            <span className="text-zinc-500">
+              内容はあとで何度でも更新できます。
+            </span>
+          </div>
+
+          <div className="mt-6 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full px-3 py-1.5 text-[13px] text-zinc-600 hover:bg-zinc-50 active:bg-zinc-100"
+            >
+              戻る
+            </button>
+
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={disabled}
+              className="rounded-full border border-zinc-300 px-3 py-1.5 text-[13px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              まとめる
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh bg-white text-zinc-900">
@@ -154,7 +253,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       </header>
 
       {/* Body */}
-      <main className="mx-auto max-w-[640px] px-5 pb-24 pt-12 sm:px-6">
+      <main className="mx-auto max-w-[640px] px-5 pb-40 pt-6 sm:px-6">
         {/* Text */}
         <section
           className={[
@@ -164,23 +263,60 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
               : "", // 更新中に本文を触れなくする
           ].join(" ")}
         >
+          {/* 冒頭0行目 */}
+          {model.isSubscribed && hasGeneratedText && (
+            <p className="mt-12 mb-[1.3em] text-[15px] leading-[1.8] text-zinc-500">
+              {model.introLine}
+            </p>
+          )}
+
+          {/* 本文 */}
           {model.isSubscribed &&
+            hasGeneratedText &&
             allParagraphs.map((p, idx) => (
               <p
                 key={idx}
                 className={[
                   "mb-[1.3em] whitespace-pre-wrap",
-                  idx === 0 ? "mt-0" : "",
+                  idx === 0 ? "mt-10" : "",
                 ].join(" ")}
               >
                 {p}
               </p>
             ))}
 
+          {/* 文章化待ちゲート（加入済みだが文章がない場合） */}
+          {model.isSubscribed && !hasGeneratedText && (
+            <div className="my-10 py-10 text-center">
+              <div className="text-[14px] leading-6 text-zinc-700">
+                この旅は、まだ文章になっていません。
+                <br />
+                <span className="text-zinc-500">
+                  写真と記録から、文章をつくります。
+                </span>
+              </div>
+
+              {model.isOnline ? (
+                <button
+                  type="button"
+                  disabled={!canGenerate}
+                  onClick={() => setGenModalOpen(true)}
+                  className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  まとめる
+                </button>
+              ) : (
+                <div className="mt-5 text-[13px] text-zinc-400">
+                  （オフライン中はまとめられません）
+                </div>
+              )}
+            </div>
+          )}
+
           {/*--- 未加入の境界 ---*/}
           {/* 未加入 かつ まだ隠れてる段落があるという条件 */}
           {!model.isSubscribed && (
-            <div className="my-10 border-y border-zinc-200 py-10 text-center">
+            <div className="my-10 border-zinc-200 py-10 text-center">
               <div className="text-[14px] leading-6 text-zinc-700">
                 この先は、旅を文章として
                 <br />
@@ -197,22 +333,28 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
           )}
 
           {/* EXIFなし注記（本文の最後の段落のあと／更新するの前） */}
-          {model.isSubscribed && model.hasExiflessPhotos && (
-            <div className="mt-14 text-[13px] leading-6 text-zinc-500">
-              {EXIFLESS_NOTE}
-            </div>
-          )}
+          {model.isSubscribed &&
+            hasGeneratedText &&
+            model.hasExiflessPhotos && (
+              <div className="mt-14 text-[13px] leading-6 text-zinc-500">
+                {EXIFLESS_NOTE}
+              </div>
+            )}
 
           {/* “更新する” の位置（アンカー） */}
-          {model.isSubscribed && (
+          {model.isSubscribed && hasGeneratedText && (
             <>
-              <div ref={confirmAnchorRef} className="mt-8 text-center">
+              <div
+                ref={confirmAnchorRef}
+                className="mt-20
+               text-center"
+              >
                 {model.isOnline ? (
                   <button
                     type="button"
                     onClick={onClickUpdate}
                     disabled={!canUpdate}
-                    className="group inline-flex items-center gap-2 text-[13px] text-zinc-500 hover:text-zinc-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="group inline-flex items-center gap-2 text-[13px] text-zinc-400 hover:text-zinc-500 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     文章を更新する
                     <RefreshCcw className="w-4 h-4 transition-transform group-hover:rotate-90" />
@@ -226,7 +368,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
               {/* インライン確認 */}
               {confirmOpen && (
-                <div className="mt-4 border-y border-zinc-200 py-4 text-[13px] text-center text-zinc-700">
+                <div className="mt-4 border-zinc-200 py-4 text-[13px] text-center text-zinc-700">
                   <div className="leading-6">
                     新しい記録を含めて、文章を更新しますか？
                     <br />
@@ -257,25 +399,27 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
         </section>
 
         {/* Bottom CTA */}
-
-        <div className="mt-24 border-t border-zinc-200 pt-10">
-          <div className="mt-24 border-t border-zinc-200 pt-10">
-            <button
-              type="button"
-              onClick={onGoEdit}
-              disabled={!tripId || tripId === "undefined"}
-              className={[
-                "w-full rounded-full border border-zinc-300 bg-zinc-50 px-4 py-3 text-[14px]",
-                tripId
-                  ? "text-zinc-800 hover:bg-zinc-100 active:bg-zinc-200"
-                  : "text-zinc-400 opacity-60 cursor-not-allowed",
-              ].join(" ")}
-            >
-              旅の記録を見る
-            </button>
+        <div className="fixed inset-x-0 bottom-0 z-20 bg-white/85 backdrop-blur">
+          <div className="mx-auto max-w-[640px] px-5 pb-6 pt-3 sm:px-6">
+            <div className="border-t border-zinc-200 pt-4">
+              <Button
+                onClick={onGoEdit}
+                disabled={!tripId || tripId === "undefined"}
+              >
+                旅の記録を見る
+              </Button>
+            </div>
           </div>
         </div>
       </main>
+
+      {/* モーダル */}
+      <GenerateConfirmModal
+        open={genModalOpen}
+        disabled={!canGenerate}
+        onClose={() => setGenModalOpen(false)}
+        onConfirm={runGenerate}
+      />
     </div>
   );
 }

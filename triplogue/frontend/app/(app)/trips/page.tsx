@@ -1,42 +1,66 @@
-import Link from "next/link";
-import { ChevronRight, Plus } from "lucide-react";
+// app/(app)/trips/page.tsx など（あなたの構成に合わせて）
+"use client";
 
-import Button from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { fetchTrips } from "@/lib/api/trips";
+
 import PageContainer from "@/components/layout/PageContainer";
-import Card from "@/components/ui/Card";
-import CardLink from "@/components/ui/CardLink";
+import TripListCard from "@/components/trips/TripListCard";
 
-type TripStatus = "readable" | "waiting" | "active";
+type Trip = {
+  id: string;
+  title: string | null;
+  status: "active" | "archived";
+  has_generated_text?: boolean;
 
-const trips: { id: string; title: string; status: TripStatus }[] = [
-  {
-    id: "20c59874-692e-4a4e-9cc8-e726be344a7f",
-    title: "鎌倉旅行",
-    status: "readable",
-  },
-];
+  started_at?: string | null;
+  thumbnail_url?: string | null;
+  needs_update?: boolean;
+};
 
-function statusBadge(status: TripStatus) {
-  switch (status) {
-    case "readable":
-      return {
-        text: "読める",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
-      };
-    case "waiting":
-      return {
-        text: "文章化待ち",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
-      };
-    case "active":
-      return {
-        text: "進行中",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
-      };
-  }
+type TripStatusUI = "readable" | "waiting" | "active" | "needs_update";
+
+function toUIStatus(trip: Trip): TripStatusUI {
+  if (trip.needs_update) return "needs_update";
+  if (trip.status === "active") return "active";
+  return trip.has_generated_text ? "readable" : "waiting";
+}
+
+function toMonthLabel(started_at: string | null | undefined) {
+  if (!started_at) return null;
+  const d = new Date(started_at);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  return `${y}年${m}月`;
 }
 
 export default function TripsPage() {
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      const sb = getSupabaseClient();
+      if (!sb) return;
+
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+
+      try {
+        const rows = await fetchTrips(token);
+        setTrips(Array.isArray(rows) ? rows : []);
+      } catch (e) {
+        console.error(e);
+        setTrips([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
   return (
     <PageContainer>
       <header className="pt-4">
@@ -45,37 +69,26 @@ export default function TripsPage() {
         </div>
       </header>
 
-      <section className="mt-6 space-y-3">
+      <section className="mt-6 space-y-7 px-3">
+        {loading && (
+          <div className="text-[12px] text-zinc-400">読み込み中…</div>
+        )}
+        {!loading && trips.length === 0 && (
+          <div className="text-[12px] text-zinc-400">旅がありません</div>
+        )}
+
         {trips.map((trip) => {
-          const badge = statusBadge(trip.status);
+          const status = toUIStatus(trip);
 
           return (
-            <CardLink key={trip.id} href={`/read/trips/${trip.id}`}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-[15px] font-semibold text-zinc-900">
-                      {trip.title}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={[
-                        "inline-flex items-center rounded-full px-2.5 py-1",
-                        "text-[11px] font-medium ring-1 ring-inset",
-                        "backdrop-blur-[1px]",
-                        badge.className,
-                      ].join(" ")}
-                    >
-                      {badge.text}
-                    </span>
-
-                    <ChevronRight className="h-4 w-4 text-zinc-400 transition group-hover:text-zinc-600" />
-                  </div>
-                </div>
-              </div>
-            </CardLink>
+            <TripListCard
+              key={trip.id}
+              id={trip.id}
+              title={trip.title ?? "無題の旅"}
+              dateLabel={toMonthLabel(trip.started_at)}
+              thumbnailUrl={trip.thumbnail_url ?? null}
+              status={status}
+            />
           );
         })}
       </section>

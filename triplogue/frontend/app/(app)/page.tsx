@@ -27,6 +27,11 @@ type Trip = {
   has_generated_text?: boolean;
   has_updates_since_generated?: boolean;
 };
+
+// GET /api/trips/active 用（tripがnullあり）
+type GetActiveTripResponse = { trip: Trip | null };
+
+// POST /api/trips 用（tripは必ずある）
 type CreateTripResponse = { trip: Trip };
 
 //-----------------------//
@@ -63,8 +68,8 @@ export default function HomePage() {
         const token = data.session?.access_token;
         if (!token) return;
 
-        const res = await getActiveTrip(token); // ←あなたのGET関数
-        if (!cancelled) setCurrentTrip(res?.trip ?? null);
+        const res: GetActiveTripResponse = await getActiveTrip(token);
+        if (!cancelled) setCurrentTrip(res.trip);
       } catch (e) {
         console.error(e);
       } finally {
@@ -97,8 +102,9 @@ export default function HomePage() {
 
     setIsCreating(true);
     try {
-      const res = (await createTrip(token)) as CreateTripResponse;
+      const res: CreateTripResponse = await createTrip(token);
       setCurrentTrip(res.trip);
+
       showToast("旅を開始しました");
     } catch (e) {
       console.error(e);
@@ -197,7 +203,7 @@ function EmptyState({
 //    activeな旅がある場合.   //
 //-------------------------//
 function ActiveTrip({ trip }: { trip: Trip }) {
-  const title = trip.title ?? "旅 #n";
+  const title = trip.title ?? "旅";
 
   return (
     <div className="space-y-4">

@@ -30,3 +30,21 @@ export async function fetchTrips(token: string) {
   // 想定外の形なら落として気づけるようにする
   throw new Error(`Unexpected trips response: ${text}`);
 }
+
+//----- 新しい旅の作成 -----//
+export async function createTrip(token: string) {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/trips`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({}), // MVPでは空でOK
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to create trip");
+  }
+
+  return res.json();
+}

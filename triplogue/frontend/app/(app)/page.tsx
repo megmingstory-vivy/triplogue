@@ -1,9 +1,16 @@
+// frontend/app/(app)/page.tsx
+
+//----- TOPページ -----//
+// activeな旅がない場合 → 旅を始めるボタン →　activeな旅がある場合の画面へ
+// activeな旅がある場合 → ピンをおく・写真を取り込むボタン
+
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 
+import { createTrip } from "@/lib/api/trips";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
 import PageContainer from "@/components/layout/PageContainer";
@@ -13,7 +20,7 @@ import Card from "@/components/ui/Card";
 type Trip = {
   id: string;
   title: string | null;
-  updatedAt: string;
+  updated_at?: string | null;
 };
 
 export default function HomePage() {
@@ -55,7 +62,7 @@ export default function HomePage() {
               const newTrip: Trip = {
                 id: crypto.randomUUID(),
                 title: null,
-                updatedAt: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
               };
               setCurrentTrip(newTrip);
               showToast("旅を開始しました");

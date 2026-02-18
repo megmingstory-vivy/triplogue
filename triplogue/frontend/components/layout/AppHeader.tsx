@@ -1,23 +1,64 @@
 "use client";
 
+import Link from "next/link";
+import { Menu } from "lucide-react";
+
 type Props = {
   title: string;
   onMenuClick?: () => void;
+  showBrand?: boolean; // Triplogueリンクを出すか（デフォルトtrue）
 };
 
-export default function AppHeader({ title, onMenuClick }: Props) {
+export default function AppHeader({
+  title,
+  onMenuClick,
+  showBrand = true,
+}: Props) {
   return (
-    <header className="h-14 px-4 flex items-center border-b bg-white sticky top-0 z-10">
-      <button
-        type="button"
-        className="mr-4"
-        onClick={onMenuClick}
-        aria-label="メニュー"
-      >
-        ☰
-      </button>
+    <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/70 backdrop-blur">
+      <div className="pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-[680px] items-center gap-3 px-4 lg:px-6">
+          {/* Menu */}
+          {onMenuClick ? (
+            <button
+              type="button"
+              onClick={onMenuClick}
+              aria-label="メニュー"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:scale-[0.98]"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          ) : (
+            // メニューが無いページでもタイトル位置がズレないように空枠
+            <div className="h-9 w-9" aria-hidden="true" />
+          )}
 
-      <h1 className="text-base font-semibold">{title}</h1>
+          {/* Brand + Title */}
+          <div className="min-w-0">
+            {showBrand ? (
+              <div className="flex items-baseline gap-2">
+                <Link
+                  href="/"
+                  className="text-[13px] font-medium text-zinc-500 hover:text-zinc-800"
+                >
+                  Triplogue
+                </Link>
+                <span className="mx-2 text-zinc-300 opacity-60 select-none">
+                  ｜
+                </span>
+
+                <h1 className="truncate text-[15px] font-semibold text-zinc-900">
+                  {title}
+                </h1>
+              </div>
+            ) : (
+              <h1 className="truncate text-[15px] font-semibold text-zinc-900">
+                {title}
+              </h1>
+            )}
+          </div>
+        </div>
+      </div>
     </header>
   );
 }

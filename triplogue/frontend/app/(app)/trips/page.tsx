@@ -1,55 +1,97 @@
-import Link from "next/link";
+// app/(app)/trips/page.tsx など（あなたの構成に合わせて）
+"use client";
 
-const trips = [
-  { id: 1, title: "鎌倉旅行", status: "読める" },
-  { id: 2, title: "ヨーロッパ旅行", status: "文章化待ち" },
-  { id: 3, title: "小樽散歩", status: "進行中" },
-];
+import { useEffect, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { fetchTrips } from "@/lib/api/trips";
 
-function statusLabel(status: string) {
-  switch (status) {
-    case "readable":
-      return { text: "読める", style: "bg-green-100 text-green-700" };
-    case "waiting":
-      return { text: "文章化待ち", style: "bg-yellow-100 text-yellow-700" };
-    case "active":
-      return { text: "進行中", style: "bg-blue-100 text-blue-700" };
-    default:
-      return { text: status, style: "bg-gray-100 text-gray-700" };
-  }
+import PageContainer from "@/components/layout/PageContainer";
+import TripListCard from "@/components/trips/TripListCard";
+
+type Trip = {
+  id: string;
+  title: string | null;
+  status: "active" | "archived";
+  has_generated_text?: boolean;
+
+  started_at?: string | null;
+  thumbnail_url?: string | null;
+  needs_update?: boolean;
+};
+
+type TripStatusUI = "readable" | "waiting" | "active" | "needs_update";
+
+function toUIStatus(trip: Trip): TripStatusUI {
+  if (trip.needs_update) return "needs_update";
+  if (trip.status === "active") return "active";
+  return trip.has_generated_text ? "readable" : "waiting";
+}
+
+function toMonthLabel(started_at: string | null | undefined) {
+  if (!started_at) return null;
+  const d = new Date(started_at);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  return `${y}年${m}月`;
 }
 
 export default function TripsPage() {
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      const sb = getSupabaseClient();
+      if (!sb) return;
+
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+
+      try {
+        const rows = await fetchTrips(token);
+        setTrips(Array.isArray(rows) ? rows : []);
+      } catch (e) {
+        console.error(e);
+        setTrips([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
   return (
-    <div className="p-4 space-y-6 bg-zinc-50">
-      <header>
-        <h2 className="text-lg font-semibold">旅一覧</h2>
-        <p className="text-sm text-gray-500">これまでの旅の記録</p>
+    <PageContainer>
+      <header className="pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="pl-3 text-[12px] text-zinc-400">これまでの旅の記録</p>
+        </div>
       </header>
 
-      <div className="space-y-3">
+      <section className="mt-6 space-y-7 px-3">
+        {loading && (
+          <div className="text-[12px] text-zinc-400">読み込み中…</div>
+        )}
+        {!loading && trips.length === 0 && (
+          <div className="text-[12px] text-zinc-400">旅がありません</div>
+        )}
+
         {trips.map((trip) => {
-          const status = statusLabel(trip.status);
+          const status = toUIStatus(trip);
 
           return (
-            <Link
+            <TripListCard
               key={trip.id}
-              href={`/trips/${trip.id}`}
-              className="block rounded-2xl border bg-white p-4 transition hover:bg-gray-50"
-            >
-              <div className="flex items-center justify-between">
-                <div className="text-base font-semibold">{trip.title}</div>
-
-                <span
-                  className={`text-xs px-2 py-1 rounded-full ${status.style}`}
-                >
-                  {status.text}
-                </span>
-              </div>
-            </Link>
+              id={trip.id}
+              title={trip.title ?? "無題の旅"}
+              dateLabel={toMonthLabel(trip.started_at)}
+              thumbnailUrl={trip.thumbnail_url ?? null}
+              status={status}
+            />
           );
         })}
-      </div>
-    </div>
+      </section>
+    </PageContainer>
   );
 }

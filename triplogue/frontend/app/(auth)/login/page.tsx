@@ -70,7 +70,7 @@ export default function LoginPage() {
       // Server Componentを再取得(確実にログイン状態がUIに反映されるように)
       router.refresh();
       // 例外処理
-    } catch (e) {
+    } catch {
       setError("ログインに失敗しました。時間をおいて再度お試しください。");
       // ローディング解除
     } finally {

@@ -22,10 +22,6 @@ export default function PinBottomSheet({ open, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!open) return;
 
-    setStatus("loading");
-    setPlaceName("");
-    setMemo("");
-
     const t = setTimeout(() => {
       setPlaceName("東京・浅草（仮）");
       setStatus("ready");
@@ -33,8 +29,6 @@ export default function PinBottomSheet({ open, onClose, onSaved }: Props) {
 
     return () => clearTimeout(t);
   }, [open]);
-
-  const canSave = status === "ready";
 
   const handleSave = async () => {
     if (status !== "ready") return;

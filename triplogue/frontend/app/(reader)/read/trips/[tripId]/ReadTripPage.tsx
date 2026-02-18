@@ -126,7 +126,11 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       const apiCall = new Promise<void>((resolve, reject) => {
         setTimeout(() => {
           const ok = true; // 失敗テストしたいとき false
-          ok ? resolve() : reject(new Error("failed"));
+          if (ok) {
+            resolve();
+          } else {
+            reject(new Error("failed"));
+          }
         }, 600);
       });
 
@@ -156,7 +160,11 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       const apiCall = new Promise<void>((resolve, reject) => {
         setTimeout(() => {
           const ok = true; // 失敗テストしたいとき false
-          ok ? resolve() : reject(new Error("failed"));
+          if (ok) {
+            resolve();
+          } else {
+            reject(new Error("failed"));
+          }
         }, 600);
       });
 

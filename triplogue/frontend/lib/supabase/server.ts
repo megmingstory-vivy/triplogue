@@ -1,15 +1,25 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
+type CookieOptions = {
+  domain?: string;
+  expires?: Date;
+  httpOnly?: boolean;
+  maxAge?: number;
+  path?: string;
+  sameSite?: "lax" | "strict" | "none" | boolean;
+  secure?: boolean;
+};
+
 type CookieToSet = {
   name: string;
   value: string;
-  options?: Parameters<ReturnType<typeof cookies>["set"]>[2];
+  options?: CookieOptions;
 };
 
 export async function createSupabaseServerClient() {
-  // Next.js のバージョン差で cookies() が sync/async どちらでも動くようにする
-  const cookieStore = await Promise.resolve(cookies());
+  // Next.js 16 では cookies() が Promise になり得るため両対応
+  const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -18,15 +28,14 @@ export async function createSupabaseServerClient() {
       cookies: {
         getAll: () => cookieStore.getAll(),
 
-        // ★ここが重要：Supabase が更新した cookie を保存する
         setAll: (cookiesToSet: CookieToSet[]) => {
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options);
+              // options は supabase/ssr から来るものをそのまま渡す
+              cookieStore.set(name, value, options as any);
             });
           } catch {
-            // Server Component など「cookie を書けない場面」では例外になることがある。
-            // cookie更新は middleware が担当するので、ここでは握りつぶしてOK。
+            // Server Component 等で cookie 書き込み不可な場合があるため握りつぶす
           }
         },
       },

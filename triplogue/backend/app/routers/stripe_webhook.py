@@ -143,3 +143,6 @@ async def stripe_webhook(
         raise HTTPException(status_code=500, detail=f"Webhook handler failed: {e}")
 
     return {"received": True, "type": event_type}
+
+
+# ko

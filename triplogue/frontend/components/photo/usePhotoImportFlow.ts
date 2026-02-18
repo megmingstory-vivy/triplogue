@@ -1,10 +1,12 @@
 // components/photo/usePhotoImportFlow.ts
-//----- 写真取り込みフロー -----
+
+//----- 写真取り込みフロー ----------
 // 選択後に Overlay open → 進捗 → 結果
 
 "use client";
 
 import { useRef, useState } from "react";
+import { importPhotosToPins } from "@/lib/api/photos";
 import {
   uploadPhotosToStorage,
   type UploadedPhoto,
@@ -62,15 +64,27 @@ export function usePhotoImportFlow(tripId: string | null) {
     try {
       const { uploaded, failed } = await uploadPhotosToStorage({
         tripId,
-        files, // ← File[] を渡す
-        onProgress: (p) => setProgress(p),
+        files,
+        onProgress: (p) => setProgress(p), // 0..95
       });
 
       console.log("uploaded result:", uploaded);
 
       setUploaded(uploaded);
+
+      // 95%で一旦止める（Overlayが「仕上げをしています…」になる）
+      setProgress(95);
+
+      // 🔥 backendへ
+      const r = await importPhotosToPins(tripId, uploaded);
+
       setProgress(100);
-      setResult({ added: uploaded.length, noGeo: 0, failed });
+      setResult({
+        added: r.success_count,
+        noGeo: 0,
+        failed: r.failed_count + failed,
+      });
+
       setStage("result");
     } catch (err) {
       console.error(err);

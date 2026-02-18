@@ -1,4 +1,12 @@
 # app/routers/photos_import.py
+# --- 素材からピンを生成する工程 ---
+# 1. public_url から画像ダウンロード
+# 2. EXIF解析
+# 3. lat / lng / occurred_at 抽出
+# 4. day_index 計算
+# 5. pins テーブルに INSERT
+# 6. result を返す
+
 from __future__ import annotations
 
 import logging

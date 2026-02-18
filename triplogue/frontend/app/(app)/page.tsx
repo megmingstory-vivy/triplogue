@@ -28,7 +28,7 @@ export default function HomePage() {
   const [pinOpen, setPinOpen] = useState(false);
 
   // PHOTO関連
-  const photo = usePhotoImportFlow();
+  const photo = usePhotoImportFlow(currentTrip?.id ?? null);
 
   // トースト関連
   const [toastMessage, setToastMessage] = useState("");

@@ -5,6 +5,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import {
+  uploadPhotosToStorage,
+  type UploadedPhoto,
+} from "@/lib/photo/uploadToStorage";
 
 // ダミー
 export type ImportResult = {
@@ -13,29 +17,21 @@ export type ImportResult = {
   failed: number;
 };
 
-export function usePhotoImportFlow() {
+export function usePhotoImportFlow(tripId: string | null) {
   const inputRef = useRef<HTMLInputElement | null>(null); // 隠れている <input type="file" /> をプログラムからクリックするため
-  const intervalRef = useRef<number | null>(null); // 進捗 interval の後始末（close時にも止める）
 
   const [open, setOpen] = useState(false); // Overlay を表示するかどうか
   const [stage, setStage] = useState<"progress" | "result">("progress"); // 進行中なのか、結果表示なのか
+  const [uploaded, setUploaded] = useState<UploadedPhoto[]>([]);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<ImportResult | null>(null);
 
-  // 🧹 interval 停止
-  const stopInterval = () => {
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  };
-
   // 🧹 状態だけ掃除
   const reset = () => {
-    stopInterval();
     setStage("progress");
     setProgress(0);
     setResult(null);
+    setUploaded([]);
   };
 
   const openPicker = () => {
@@ -49,45 +45,37 @@ export function usePhotoImportFlow() {
   };
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files; // ①選択された写真たちを取得
-    if (!files || files.length === 0) return;
+    const fileList = e.target.files; // ①選択された写真たちを取得
+    if (!fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
 
     e.target.value = ""; // ②失敗した時など、同じ写真を再選択できるように
+
+    // 旅がないときは何もしない（本当はトーストで知らせても良い）
+    if (!tripId) return;
 
     // ③Overlay を開いて取り込みスタート
     setOpen(true);
     reset();
 
-    const total = files.length;
-    let count = 0;
-
-    // 既存interval止める
-    stopInterval();
-
-    // ④ 擬似プログレス
-    // 95% までゆっくり進む。最後の 5% を「API完了」に使う。
-    intervalRef.current = window.setInterval(() => {
-      count++;
-      setProgress(Math.min(95, Math.round((count / total) * 95)));
-
-      if (count >= total) {
-        stopInterval();
-      }
-    }, 120);
-
-    // ⑤ APIの代わりの待機
     try {
-      await new Promise((r) => setTimeout(r, 1200));
+      const { uploaded, failed } = await uploadPhotosToStorage({
+        tripId,
+        files, // ← File[] を渡す
+        onProgress: (p) => setProgress(p),
+      });
 
-      //   ⑥ 成功 or 失敗
-      stopInterval();
+      console.log("uploaded result:", uploaded);
+
+      setUploaded(uploaded);
       setProgress(100);
-      setResult({ added: total, noGeo: 0, failed: 0 });
+      setResult({ added: uploaded.length, noGeo: 0, failed });
       setStage("result");
-    } catch {
-      stopInterval();
+    } catch (err) {
+      console.error(err);
       setProgress(100);
-      setResult({ added: 0, noGeo: 0, failed: total });
+      setResult({ added: 0, noGeo: 0, failed: files.length });
       setStage("result");
     }
   };
@@ -96,14 +84,13 @@ export function usePhotoImportFlow() {
     inputRef,
     open,
     stage,
+    uploaded,
     progress,
     result,
     openPicker,
     close,
     handleFiles,
-    reset,
   };
 }
-
 // close() は「UIを閉じる責任」
 // reset() は「状態を初期化する責任」

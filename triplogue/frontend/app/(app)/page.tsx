@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 
@@ -20,15 +20,24 @@ type Trip = {
   updatedAt: string;
 };
 
-////////////////////////
+//---------------------//
 //     HomePage
-///////////////////////
+//---------------------//
 export default function HomePage() {
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
 
   // PHOTO関連
-  const photo = usePhotoImportFlow(currentTrip?.id ?? null);
+  const {
+    inputRef,
+    open,
+    stage,
+    progress,
+    result,
+    openPicker,
+    close,
+    handleFiles,
+  } = usePhotoImportFlow(currentTrip?.id ?? null);
 
   // トースト関連
   const [toastMessage, setToastMessage] = useState("");
@@ -64,7 +73,7 @@ export default function HomePage() {
           <ActiveTrip
             trip={currentTrip}
             onOpenPin={() => setPinOpen(true)}
-            onImportPhotos={photo.openPicker} // ボタン押下で写真選択が開く
+            onImportPhotos={openPicker} // ボタン押下で写真選択が開く
           />
         ) : (
           <EmptyState
@@ -88,29 +97,30 @@ export default function HomePage() {
 
       {/* ピン追加ボトムシート */}
       <PinBottomSheet
+        key={pinOpen ? "pin-open" : "pin-closed"}
         open={pinOpen}
         onClose={() => setPinOpen(false)}
         onSaved={(msg) => showToast(msg ?? "保存しました")}
       />
 
-      {/* ★写真選択（TOPボタンから直接開く） */}
+      {/* 写真選択（TOPボタンから直接開く） */}
       <input
-        ref={photo.inputRef}
+        ref={inputRef}
         type="file"
         accept="image/*"
         multiple
         className="hidden"
-        onChange={photo.handleFiles}
+        onChange={handleFiles}
       />
 
-      {/* ★進捗/結果 overlay */}
+      {/* 進捗/結果 overlay */}
       <PhotoImportOverlay
-        open={photo.open}
-        stage={photo.stage}
-        progress={photo.progress}
-        result={photo.result}
-        onClose={photo.close}
-        onReopenPicker={photo.openPicker} // 写真をもう一度選ぶ
+        open={open}
+        stage={stage}
+        progress={progress}
+        result={result}
+        onClose={close}
+        onReopenPicker={openPicker} // 写真をもう一度選ぶ
       />
 
       {/* トースト */}

@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 
 import PinBottomSheet from "@/components/pin/PinBottomSheet";
 import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
+import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
+
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
 import PageContainer from "@/components/layout/PageContainer";
@@ -24,7 +26,11 @@ type Trip = {
 export default function HomePage() {
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
-  const [photoOpen, setPhotoOpen] = useState(false);
+
+  // PHOTO関連
+  const photo = usePhotoImportFlow();
+
+  // トースト関連
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -58,7 +64,7 @@ export default function HomePage() {
           <ActiveTrip
             trip={currentTrip}
             onOpenPin={() => setPinOpen(true)}
-            onImportPhotos={() => setPhotoOpen(true)}
+            onImportPhotos={photo.openPicker} // ボタン押下で写真選択が開く
           />
         ) : (
           <EmptyState
@@ -87,10 +93,23 @@ export default function HomePage() {
         onSaved={(msg) => showToast(msg ?? "保存しました")}
       />
 
-      {/* 写真追加オーバーレイ */}
+      {/* ★写真選択（TOPボタンから直接開く） */}
+      <input
+        ref={photo.inputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={photo.handleFiles}
+      />
+
+      {/* ★進捗/結果 overlay */}
       <PhotoImportOverlay
-        open={photoOpen}
-        onClose={() => setPhotoOpen(false)}
+        open={photo.open}
+        stage={photo.stage}
+        progress={photo.progress}
+        result={photo.result}
+        onClose={photo.close}
       />
 
       {/* トースト */}

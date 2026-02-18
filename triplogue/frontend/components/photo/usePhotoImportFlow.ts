@@ -1,0 +1,91 @@
+// components/photo/usePhotoImportFlow.ts
+//----- 写真取り込みフロー -----
+// 選択後に Overlay open → 進捗 → 結果
+
+"use client";
+
+import { useRef, useState } from "react";
+
+// ダミー
+export type ImportResult = {
+  added: number;
+  noGeo: number;
+  failed: number;
+};
+
+export function usePhotoImportFlow() {
+  const inputRef = useRef<HTMLInputElement | null>(null); // 隠れている <input type="file" /> をプログラムからクリックするため
+
+  const [open, setOpen] = useState(false); // Overlay を表示するかどうか
+  const [stage, setStage] = useState<"progress" | "result">("progress"); // 進行中なのか、結果表示なのか
+  const [progress, setProgress] = useState(0);
+  const [result, setResult] = useState<ImportResult | null>(null);
+
+  // 状態だけ掃除
+  const reset = () => {
+    setStage("progress");
+    setProgress(0);
+    setResult(null);
+  };
+
+  const openPicker = () => {
+    inputRef.current?.click();
+  };
+
+  // UIを閉じる＋掃除
+  const close = () => {
+    setOpen(false);
+    reset(); // 閉じたら掃除
+  };
+
+  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files; // ①選択された写真たちを取得
+    if (!files || files.length === 0) return;
+
+    e.target.value = ""; // ②失敗した時など、同じ写真を再選択できるように
+
+    // ③Overlay を開いて取り込みスタート
+    setOpen(true);
+    reset();
+
+    const total = files.length;
+    let count = 0;
+
+    // ④ 擬似プログレス
+    // 95% までゆっくり進む。最後の 5% を「API完了」に使う。
+    const interval = setInterval(() => {
+      count++;
+      setProgress(Math.min(95, Math.round((count / total) * 95)));
+      if (count >= total) clearInterval(interval);
+    }, 120);
+
+    // ⑤ APIの代わりの待機
+    try {
+      await new Promise((r) => setTimeout(r, 1200));
+
+      //   ⑥ 成功 or 失敗
+      setProgress(100);
+      setResult({ added: total, noGeo: 0, failed: 0 });
+      setStage("result");
+    } catch {
+      setProgress(100);
+      setResult({ added: 0, noGeo: 0, failed: total });
+      setStage("result");
+    }
+  };
+
+  return {
+    inputRef,
+    open,
+    stage,
+    progress,
+    result,
+    openPicker,
+    close,
+    handleFiles,
+    reset,
+  };
+}
+
+// close() は「UIを閉じる責任」
+// reset() は「状態を初期化する責任」

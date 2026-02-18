@@ -35,22 +35,72 @@ export async function fetchTrips(token: string) {
 //      新しい旅の作成      //
 //-----------------------//
 export async function createTrip(token: string) {
+  console.log("token head:", token?.slice(0, 12)); //デバッグ用
+  // ① .env に API のURLが入っているか確認
   const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!API_BASE) throw new Error("API base URL not set");
 
-  const res = await fetch(`${API_BASE}/api/trips`, {
-    method: "POST",
+  // タイムアウト設定
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000); // 10秒
+
+  try {
+    // ② fetchでバックエンドへ「私はこのユーザーです」と名乗る
+    const res = await fetch(`${API_BASE}/api/trips`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({}), // MVPでは空
+      signal: controller.signal,
+    });
+
+    // ③ エラーハンドリング
+    if (!res.ok) {
+      throw new Error(`Failed to create trip: ${res.status}`);
+    }
+
+    // ④ レスポンス型
+    return res.json() as Promise<{
+      trip: {
+        id: string;
+        status: "active" | "archived";
+        title: string | null;
+        generated_at?: string | null;
+        has_generated_text?: boolean;
+        has_updates_since_generated?: boolean;
+      };
+    }>;
+  } finally {
+    clearTimeout(timer); // 後始末
+  }
+}
+//---------------------------//
+//.     activeな旅を取得.      //
+//---------------------------//
+export async function getActiveTrip(token: string) {
+  // ① .env に API のURLが入っているか確認
+  const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!API_BASE) throw new Error("API base URL not set");
+
+  // ② fetchでバックエンドへ「私はこのユーザーです」と名乗る
+  // - GETリクエスト
+  // - AuthorizationヘッダーにJWTを付ける
+  const res = await fetch(`${API_BASE}/api/trips/active`, {
+    method: "GET",
     headers: {
-      "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({}), // MVPでは空
   });
 
+  // ③ エラーハンドリング
   if (!res.ok) {
-    throw new Error(`Failed to create trip: ${res.status}`);
+    throw new Error(`Failed to get active trip: ${res.status}`);
   }
 
+  // ④ レスポンス型
+  // trip 自体が null になりうる
   return res.json() as Promise<{
     trip: {
       id: string;
@@ -59,6 +109,6 @@ export async function createTrip(token: string) {
       generated_at?: string | null;
       has_generated_text?: boolean;
       has_updates_since_generated?: boolean;
-    };
+    } | null;
   }>;
 }

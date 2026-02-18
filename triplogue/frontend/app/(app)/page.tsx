@@ -6,11 +6,11 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 
-import { createTrip } from "@/lib/api/trips";
+import { getActiveTrip, createTrip } from "@/lib/api/trips";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 import Toast from "@/components/ui/Toast";
@@ -30,11 +30,12 @@ type Trip = {
 type CreateTripResponse = { trip: Trip };
 
 //-----------------------//
-//        TOPページ        //
+//        TOPページ
 //-----------------------//
 export default function HomePage() {
   // ---- state ----
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
+  const [booting, setBooting] = useState(true); // booting（初回復元中）
 
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
@@ -46,6 +47,35 @@ export default function HomePage() {
     setToastMessage(message);
     setToastVisible(true);
   };
+
+  // -------------------------------------------//
+  // 初回だけ active を取得（GET /api/trips/active）//
+  //--------------------------------------------//
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const sb = getSupabaseClient();
+        if (!sb) return;
+
+        const { data } = await sb.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+
+        const res = await getActiveTrip(token); // ←あなたのGET関数
+        if (!cancelled) setCurrentTrip(res?.trip ?? null);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        if (!cancelled) setBooting(false); // ←ここで初回ロード完了
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ---- handlers ----
   // token取得 → POST → setCurrentTrip
@@ -78,32 +108,9 @@ export default function HomePage() {
     }
   };
 
-  const handleStartTrip = async () => {
-    try {
-      const sb = getSupabaseClient();
-      if (!sb) return;
-
-      const { data } = await sb.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) return;
-
-      const res = await createTrip(token);
-
-      setCurrentTrip(res.trip);
-      showToast("旅を開始しました");
-    } catch (e) {
-      console.error(e);
-      showToast("旅の開始に失敗しました");
-    }
-  };
-
   return (
-    <PageContainer
-      className={
-        currentTrip ? "flex flex-col" : "flex flex-col overflow-hidden"
-      }
-    >
-      {/* 説明文（Tripsと揃える） */}
+    <PageContainer className="flex flex-col">
+      {/* 説明文 */}
       <header className="pt-4">
         <p className="pl-3 text-[13px] text-zinc-500">
           旅の途中で残したいものを、静かに積み上げる
@@ -118,7 +125,9 @@ export default function HomePage() {
           currentTrip ? "mt-6" : "flex-1 flex items-start justify-center pt-28"
         }
       >
-        {currentTrip ? (
+        {booting ? (
+          <BootPlaceholder />
+        ) : currentTrip ? (
           <ActiveTrip trip={currentTrip} />
         ) : (
           <EmptyState onStartTrip={onStartTrip} isCreating={isCreating} />
@@ -136,6 +145,18 @@ export default function HomePage() {
         onClose={() => setToastVisible(false)}
       />
     </PageContainer>
+  );
+}
+
+function BootPlaceholder() {
+  return (
+    <div className="w-full space-y-4">
+      <div className="space-y-2 text-center">
+        <div className="h-5 w-44 mx-auto rounded bg-zinc-100 animate-pulse" />
+        <div className="h-4 w-64 mx-auto rounded bg-zinc-100 animate-pulse" />
+      </div>
+      <div className="mx-auto max-w-[420px] h-12 rounded-full bg-zinc-100 animate-pulse" />
+    </div>
   );
 }
 

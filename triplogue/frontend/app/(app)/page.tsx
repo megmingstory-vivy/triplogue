@@ -11,6 +11,8 @@ import Link from "next/link";
 import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 
 import { createTrip } from "@/lib/api/trips";
+import { getSupabaseClient } from "@/lib/supabase/client";
+
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
 import PageContainer from "@/components/layout/PageContainer";
@@ -19,18 +21,80 @@ import Card from "@/components/ui/Card";
 
 type Trip = {
   id: string;
+  status: "active" | "archived";
   title: string | null;
-  updated_at?: string | null;
+  generated_at?: string | null;
+  has_generated_text?: boolean;
+  has_updates_since_generated?: boolean;
 };
+type CreateTripResponse = { trip: Trip };
 
+//-----------------------//
+//        TOPページ        //
+//-----------------------//
 export default function HomePage() {
+  // ---- state ----
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
+
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
 
+  const [isCreating, setIsCreating] = useState(false);
+
+  // ---- utils ----
   const showToast = (message: string) => {
     setToastMessage(message);
     setToastVisible(true);
+  };
+
+  // ---- handlers ----
+  // token取得 → POST → setCurrentTrip
+  const onStartTrip = async () => {
+    if (isCreating) return;
+
+    const sb = getSupabaseClient();
+    if (!sb) {
+      showToast("認証情報が見つかりません");
+      return;
+    }
+
+    const { data } = await sb.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) {
+      showToast("ログインが必要です");
+      return;
+    }
+
+    setIsCreating(true);
+    try {
+      const res = (await createTrip(token)) as CreateTripResponse;
+      setCurrentTrip(res.trip);
+      showToast("旅を開始しました");
+    } catch (e) {
+      console.error(e);
+      showToast("旅の作成に失敗しました");
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleStartTrip = async () => {
+    try {
+      const sb = getSupabaseClient();
+      if (!sb) return;
+
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+
+      const res = await createTrip(token);
+
+      setCurrentTrip(res.trip);
+      showToast("旅を開始しました");
+    } catch (e) {
+      console.error(e);
+      showToast("旅の開始に失敗しました");
+    }
   };
 
   return (
@@ -57,17 +121,7 @@ export default function HomePage() {
         {currentTrip ? (
           <ActiveTrip trip={currentTrip} />
         ) : (
-          <EmptyState
-            onStartTrip={() => {
-              const newTrip: Trip = {
-                id: crypto.randomUUID(),
-                title: null,
-                updated_at: new Date().toISOString(),
-              };
-              setCurrentTrip(newTrip);
-              showToast("旅を開始しました");
-            }}
-          />
+          <EmptyState onStartTrip={onStartTrip} isCreating={isCreating} />
         )}
       </section>
 
@@ -85,10 +139,18 @@ export default function HomePage() {
   );
 }
 
-function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
+//------------------------//
+//   activeな旅がない場合.   //
+//------------------------//
+function EmptyState({
+  onStartTrip,
+  isCreating,
+}: {
+  onStartTrip: () => void;
+  isCreating: boolean;
+}) {
   return (
     <div className="w-full space-y-4">
-      {/* カード無し */}
       <div className="space-y-2 text-center">
         <div className="text-[15px] font-semibold text-zinc-900">
           進行中の旅がありません
@@ -99,10 +161,10 @@ function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
       </div>
 
       <div className="mx-auto max-w-[420px]">
-        <Button type="button" onClick={onStartTrip}>
+        <Button type="button" onClick={onStartTrip} disabled={isCreating}>
           <span className="inline-flex items-center justify-center gap-2">
             <Plus className="h-4 w-4" />
-            新しい旅をはじめる
+            {isCreating ? "作成中…" : "新しい旅をはじめる"}
           </span>
         </Button>
       </div>
@@ -110,6 +172,9 @@ function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   );
 }
 
+//-------------------------//
+//    activeな旅がある場合.   //
+//-------------------------//
 function ActiveTrip({ trip }: { trip: Trip }) {
   const title = trip.title ?? "旅 #n";
 
@@ -121,9 +186,9 @@ function ActiveTrip({ trip }: { trip: Trip }) {
           <div className="mt-1 text-[15px] font-semibold text-zinc-900">
             {title}
           </div>
-          <div className="mt-2 text-[12px] text-zinc-500">
+          {/* <div className="mt-2 text-[12px] text-zinc-500">
             最終更新: たった今
-          </div>
+          </div> */}
         </Card>
       </Link>
 

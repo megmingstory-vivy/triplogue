@@ -31,20 +31,34 @@ export async function fetchTrips(token: string) {
   throw new Error(`Unexpected trips response: ${text}`);
 }
 
-//----- 新しい旅の作成 -----//
+//-----------------------//
+//      新しい旅の作成      //
+//-----------------------//
 export async function createTrip(token: string) {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/trips`, {
+  const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!API_BASE) throw new Error("API base URL not set");
+
+  const res = await fetch(`${API_BASE}/api/trips`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({}), // MVPでは空でOK
+    body: JSON.stringify({}), // MVPでは空
   });
 
   if (!res.ok) {
-    throw new Error("Failed to create trip");
+    throw new Error(`Failed to create trip: ${res.status}`);
   }
 
-  return res.json();
+  return res.json() as Promise<{
+    trip: {
+      id: string;
+      status: "active" | "archived";
+      title: string | null;
+      generated_at?: string | null;
+      has_generated_text?: boolean;
+      has_updates_since_generated?: boolean;
+    };
+  }>;
 }

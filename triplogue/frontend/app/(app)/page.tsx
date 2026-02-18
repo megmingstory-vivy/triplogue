@@ -110,6 +110,7 @@ export default function HomePage() {
         progress={photo.progress}
         result={photo.result}
         onClose={photo.close}
+        onReopenPicker={photo.openPicker} // 写真をもう一度選ぶ
       />
 
       {/* トースト */}

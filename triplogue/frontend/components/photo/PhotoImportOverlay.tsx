@@ -19,6 +19,7 @@ type Props = {
   progress: number; // 0-100
   result: ImportResult | null;
   onClose: () => void;
+  onReopenPicker: () => void; //もう一度写真を選ぶ
 };
 
 export default function PhotoImportOverlay({
@@ -27,6 +28,7 @@ export default function PhotoImportOverlay({
   progress,
   result,
   onClose,
+  onReopenPicker,
 }: Props) {
   if (!open) return null;
 
@@ -75,21 +77,33 @@ export default function PhotoImportOverlay({
                 </p>
 
                 {result && (
-                  <div className="mt-4 w-full max-w-[320px] text-sm text-zinc-700 space-y-1">
-                    <p>{result.added}枚の写真が、旅に加わりました。</p>
+                  <>
+                    <div className="mt-4 w-full max-w-[320px] text-sm text-zinc-700 space-y-1">
+                      <p>{result.added}枚の写真が、旅に加わりました。</p>
 
-                    {result.noGeo > 0 && (
-                      <p className="text-zinc-500">
-                        そのうち {result.noGeo}枚は、場所がわかりませんでした。
-                      </p>
-                    )}
+                      {result.noGeo > 0 && (
+                        <p className="text-zinc-500">
+                          そのうち {result.noGeo}
+                          枚は、場所がわかりませんでした。
+                        </p>
+                      )}
 
-                    {result.failed > 0 && (
-                      <p className="text-rose-600">
-                        {result.failed}枚は、うまく読み込めませんでした。
-                      </p>
-                    )}
-                  </div>
+                      {result.failed > 0 && (
+                        <p className="text-rose-600">
+                          {result.failed}枚は、うまく読み込めませんでした。
+                        </p>
+                      )}
+                    </div>
+
+                    {/* もう一度写真を選ぶボタン */}
+                    <button
+                      type="button"
+                      onClick={onReopenPicker}
+                      className="mt-4 text-sm text-zinc-500 hover:text-zinc-800"
+                    >
+                      もう一度写真を選ぶ
+                    </button>
+                  </>
                 )}
 
                 <div className="mt-8 h-14 w-full max-w-[320px]">

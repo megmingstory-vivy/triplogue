@@ -75,6 +75,10 @@ class TripDetailResponse(BaseModel):
     trip: TripDetail
 
 
+class TripCreateResponse(BaseModel):
+    trip: TripDetail
+
+
 class TripPatchRequest(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1, max_length=200)
 
@@ -119,9 +123,7 @@ def fetch_trip_owned(trip_id: str, user_id: str):
     sb = _require_sb()
     res = (
         sb.table("trips")
-        .select(
-            "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
-        )
+        .select("*")  # ←列指定selectが使えないSDK対策
         .eq("id", trip_id)
         .limit(1)
         .execute()
@@ -135,6 +137,85 @@ def fetch_trip_owned(trip_id: str, user_id: str):
 
 
 # ----------------------------
+# POST /api/trips（新しい旅をはじめる）
+# activeがあればそれを返し、なければ新規作成
+# ----------------------------
+@router.post("/trips", response_model=TripCreateResponse)
+def create_trip(user_id: str = Depends(current_user_id)):
+    sb = _require_sb()
+
+    # 1) 既存activeがあればそれを返す
+    existing = (
+        sb.table("trips")
+        .select("*")  # ←列指定selectが使えないSDK対策
+        .eq("user_id", user_id)
+        .eq("status", "active")
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    row = (existing.data or [None])[0]
+    if row:
+        has_generated_text = row.get("generated_text") is not None
+        generated_at = row.get("generated_at")
+        last_material_at = row.get("last_material_at")
+        has_updates = has_updates_since_generated(generated_at, last_material_at)
+
+        return TripCreateResponse(
+            trip=TripDetail(
+                id=row["id"],
+                status=row["status"],
+                title=row.get("title"),
+                generated_at=generated_at,
+                has_generated_text=has_generated_text,
+                has_updates_since_generated=has_updates,
+            )
+        )
+
+    # 2) 無ければ新規作成（タイトルは簡易でOK）
+    cnt = (
+        sb.table("trips")
+        .select("*", count="exact")  # ←count取得でも安全に
+        .eq("user_id", user_id)
+        .execute()
+    )
+    n = (cnt.count or 0) + 1
+    title = f"旅 #{n}"
+
+    ins = (
+        sb.table("trips")
+        .insert({"user_id": user_id, "status": "active", "title": title})
+        .execute()
+    )
+    created = (ins.data or [None])[0]
+    if not created:
+        raise HTTPException(status_code=500, detail="Create trip failed")
+
+    # insert結果に必要列が無い場合があるので、確実に取り直す
+    trip_id = created["id"]
+    fetched = sb.table("trips").select("*").eq("id", trip_id).limit(1).execute()
+    r = (fetched.data or [None])[0]
+    if not r:
+        raise HTTPException(status_code=500, detail="Create trip failed (fetch)")
+
+    has_generated_text = r.get("generated_text") is not None
+    generated_at = r.get("generated_at")
+    last_material_at = r.get("last_material_at")
+    has_updates = has_updates_since_generated(generated_at, last_material_at)
+
+    return TripCreateResponse(
+        trip=TripDetail(
+            id=r["id"],
+            status=r["status"],
+            title=r.get("title"),
+            generated_at=generated_at,
+            has_generated_text=has_generated_text,
+            has_updates_since_generated=has_updates,
+        )
+    )
+
+
+# ----------------------------
 # GET /api/trips（一覧）
 # ----------------------------
 @router.get("/trips", response_model=TripsListResponse)
@@ -144,9 +225,7 @@ def list_trips(user_id: str = Depends(current_user_id)):
 
     res = (
         sb.table("trips")
-        .select(
-            "id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
-        )
+        .select("*")  # ←列指定selectが使えないSDK対策
         .eq("user_id", user_id)
         .execute()
     )

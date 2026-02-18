@@ -1,16 +1,13 @@
-# app/main.py
 import os
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
-
-# ============================================================================
-# 2/16追記さいとみ地図
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from pydantic import BaseModel, Field
 from supabase import create_client
 
+# routers
+from app.routers import photos_import, pins, trip_pins, trips
 from app.dep.auth import get_current_user
 
 # ====== ★2/14追記: photos_import を読み込む（importだけならこの位置でOK） ======
@@ -28,8 +25,7 @@ load_dotenv()
 
 app = FastAPI()
 
-# 2/16追記さいとみ地図
-# 2/17 ayaka追記
+# CORS（地図・フロント用）
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -43,24 +39,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-# Supabase（サーバ専用キー）
+# Supabase（サーバ専用キー / サービスロール）
 sb = create_client(
     os.environ["SUPABASE_URL"],
     os.environ["SUPABASE_SERVICE_ROLE_KEY"],
 )
 
-# trips router に sb を渡す
+# sb 注入（各routerへ）
 trips.set_supabase_client(sb)
-
-# すべてsbに統一2/16さいとみ
 pins.set_supabase_client(sb)
 trip_pins.set_supabase_client(sb)
-
-# ====== ★2/14追記: photos_import にも sb を渡す（sb定義の「後」に置く） ======
 photos_import.set_supabase_client(sb)
-# ============================================================================
-
 
 # ルーター登録
 app.include_router(trip_pins.router)
@@ -70,7 +59,6 @@ app.include_router(pins.router)
 app.include_router(stripe_webhook.router)
 # ====== ★2/14追記: photos_import の router 登録（app定義の「後」に置く） ======
 app.include_router(photos_import.router)
-# ============================================================================
 
 
 @app.get("/health")
@@ -78,21 +66,7 @@ def health():
     return {"status": "ok"}
 
 
-class TripCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-
-
-@app.post("/api/trips")
-def create_trip(payload: TripCreate, user=Depends(get_current_user)):
-    user_id = user["id"]
-
-    res = (
-        sb.table("trips").insert({"user_id": user_id, "title": payload.title}).execute()
-    )
-    if not res.data:
-        raise HTTPException(status_code=500, detail="Insert failed")
-
-    return res.data[0]
+# ✅ 重要：/api/trips は trips.py に統一（ここには書かない）
 
 
 def custom_openapi():

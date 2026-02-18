@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 
+import PinBottomSheet from "@/components/pin/PinBottomSheet";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
 import PageContainer from "@/components/layout/PageContainer";
@@ -16,8 +17,12 @@ type Trip = {
   updatedAt: string;
 };
 
+////////////////////////
+//     HomePage
+///////////////////////
 export default function HomePage() {
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -32,7 +37,7 @@ export default function HomePage() {
         currentTrip ? "flex flex-col" : "flex flex-col overflow-hidden"
       }
     >
-      {/* 説明文（Tripsと揃える） */}
+      {/* 説明文 */}
       <header className="pt-4">
         <p className="pl-3 text-[13px] text-zinc-500">
           旅の途中で残したいものを、静かに積み上げる
@@ -48,7 +53,11 @@ export default function HomePage() {
         }
       >
         {currentTrip ? (
-          <ActiveTrip trip={currentTrip} />
+          <ActiveTrip
+            trip={currentTrip}
+            onOpenPin={() => setPinOpen(true)}
+            onImportPhotos={() => alert("写真を取り込む（未実装）")}
+          />
         ) : (
           <EmptyState
             onStartTrip={() => {
@@ -64,11 +73,15 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* ここが固定位置（状態に影響されない） */}
+      {/* 固定フッター */}
       <footer className="absolute bottom-0 left-0 right-0 pb-5 pr-5 flex justify-end">
         <SubLink href="/trips">過去の旅を見る</SubLink>
       </footer>
 
+      {/* ピン追加ボトムシート */}
+      <PinBottomSheet open={pinOpen} onClose={() => setPinOpen(false)} />
+
+      {/* トースト */}
       <Toast
         message={toastMessage}
         visible={toastVisible}
@@ -78,6 +91,9 @@ export default function HomePage() {
   );
 }
 
+/////////////////////////////
+//     activeな旅なし
+/////////////////////////////
 function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   return (
     <div className="w-full space-y-4">
@@ -103,7 +119,18 @@ function EmptyState({ onStartTrip }: { onStartTrip: () => void }) {
   );
 }
 
-function ActiveTrip({ trip }: { trip: Trip }) {
+/////////////////////////////
+//      activeな旅あり
+/////////////////////////////
+function ActiveTrip({
+  trip,
+  onOpenPin,
+  onImportPhotos,
+}: {
+  trip: Trip;
+  onOpenPin: () => void;
+  onImportPhotos: () => void;
+}) {
   const title = trip.title ?? "旅 #n";
 
   return (
@@ -121,18 +148,14 @@ function ActiveTrip({ trip }: { trip: Trip }) {
       </Link>
 
       <div className="grid grid-cols-2 gap-3">
-        <Button type="button" onClick={() => alert("現在地にピン（未実装）")}>
+        <Button type="button" onClick={onOpenPin}>
           <span className="inline-flex items-center justify-center gap-2">
             <MapPinPlus className="h-4 w-4" />
             現在地にピン
           </span>
         </Button>
 
-        <Button
-          type="button"
-          // variant="ghost"
-          onClick={() => alert("写真を取り込む（未実装）")}
-        >
+        <Button type="button" onClick={onImportPhotos}>
           <span className="inline-flex items-center justify-center gap-2">
             <ImagePlus className="h-4 w-4" />
             写真を取り込む

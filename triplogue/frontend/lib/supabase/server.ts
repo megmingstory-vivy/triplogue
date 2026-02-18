@@ -18,7 +18,6 @@ type CookieToSet = {
 };
 
 export async function createSupabaseServerClient() {
-  // Next.js 16 では cookies() が Promise になり得るので await する
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -30,10 +29,10 @@ export async function createSupabaseServerClient() {
         setAll: (cookiesToSet: CookieToSet[]) => {
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options as any);
+              cookieStore.set(name, value, options);
             });
           } catch {
-            // Server Component等で cookie 書き込み不可の場合は握りつぶす
+            // Server Component等で cookie 書き込み不可の場合があるため握りつぶす
           }
         },
       },

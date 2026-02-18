@@ -8,11 +8,13 @@
 
 "use client";
 
-import { Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useEffect, useState, useMemo } from "react";
+
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import MapPanel from "./_components/MapPanel";
+import CloseButton from "@/components/ui/CloseButton";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 // 地図ピンDBのGETで描画pins 型2/17さいとみ
@@ -453,14 +455,7 @@ export default function TripEditClient({
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
-                onClick={closeModal}
-                aria-label="close modal"
-              >
-                <X size={18} />
-              </button>
+              <CloseButton onClick={closeModal} label="close modal" />
             </div>
 
             {/*----- モーダルの中身 -----*/}

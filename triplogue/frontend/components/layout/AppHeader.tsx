@@ -24,7 +24,7 @@ export default function AppHeader({
               type="button"
               onClick={onMenuClick}
               aria-label="メニュー"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:scale-[0.98]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:scale-[0.98]"
             >
               <Menu className="h-5 w-5" />
             </button>

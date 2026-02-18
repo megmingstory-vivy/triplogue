@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 
 import PinBottomSheet from "@/components/pin/PinBottomSheet";
+import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
 import PageContainer from "@/components/layout/PageContainer";
@@ -23,6 +24,7 @@ type Trip = {
 export default function HomePage() {
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -56,7 +58,7 @@ export default function HomePage() {
           <ActiveTrip
             trip={currentTrip}
             onOpenPin={() => setPinOpen(true)}
-            onImportPhotos={() => alert("写真を取り込む（未実装）")}
+            onImportPhotos={() => setPhotoOpen(true)}
           />
         ) : (
           <EmptyState
@@ -79,7 +81,17 @@ export default function HomePage() {
       </footer>
 
       {/* ピン追加ボトムシート */}
-      <PinBottomSheet open={pinOpen} onClose={() => setPinOpen(false)} />
+      <PinBottomSheet
+        open={pinOpen}
+        onClose={() => setPinOpen(false)}
+        onSaved={(msg) => showToast(msg ?? "保存しました")}
+      />
+
+      {/* 写真追加オーバーレイ */}
+      <PhotoImportOverlay
+        open={photoOpen}
+        onClose={() => setPhotoOpen(false)}
+      />
 
       {/* トースト */}
       <Toast

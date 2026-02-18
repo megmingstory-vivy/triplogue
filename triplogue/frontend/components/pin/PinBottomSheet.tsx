@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import Button from "@/components/ui/button";
+import CloseButton from "../ui/CloseButton";
 
 type Props = {
   open: boolean;
@@ -62,9 +63,7 @@ export default function PinBottomSheet({ open, onClose, onSaved }: Props) {
       <div className="relative w-full rounded-t-2xl bg-white p-6 shadow-lg">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-medium">現在地にピン</h2>
-          <button type="button" onClick={onClose} aria-label="close">
-            <X size={18} />
-          </button>
+          <CloseButton onClick={onClose} label="close modal" />
         </div>
 
         <div className="mt-4 space-y-4">

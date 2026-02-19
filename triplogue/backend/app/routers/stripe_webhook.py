@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Request
 from supabase import Client, create_client
 
-from services import subscription as subsvc
+import app.services.subscription as subsvc
 
 load_dotenv()
 

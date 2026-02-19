@@ -13,6 +13,10 @@ import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
 import { getActiveTrip, createTrip } from "@/lib/api/trips";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
+import PinBottomSheet from "@/components/pin/PinBottomSheet";
+import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
+import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
+
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
 import PageContainer from "@/components/layout/PageContainer";
@@ -42,6 +46,21 @@ export default function HomePage() {
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [booting, setBooting] = useState(true); // booting（初回復元中）
 
+  const [pinOpen, setPinOpen] = useState(false);
+
+  // PHOTO関連
+  const {
+    inputRef,
+    open,
+    stage,
+    progress,
+    result,
+    openPicker,
+    close,
+    handleFiles,
+  } = usePhotoImportFlow(currentTrip?.id ?? null);
+
+  // トースト関連
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -128,23 +147,58 @@ export default function HomePage() {
       {/* currentTrip が存在するなら A なければ B を表示*/}
       <section
         className={
-          currentTrip ? "mt-6" : "flex-1 flex items-start justify-center pt-28"
+          booting || !currentTrip
+            ? "flex-1 flex items-start justify-center pt-28"
+            : "mt-6"
         }
       >
         {booting ? (
           <BootPlaceholder />
         ) : currentTrip ? (
-          <ActiveTrip trip={currentTrip} />
+          <ActiveTrip
+            trip={currentTrip}
+            onOpenPin={() => setPinOpen(true)}
+            onImportPhotos={openPicker} // ボタン押下で写真選択が開く
+          />
         ) : (
           <EmptyState onStartTrip={onStartTrip} isCreating={isCreating} />
         )}
       </section>
 
-      {/* ここが固定位置（状態に影響されない） */}
+      {/* 固定フッター */}
       <footer className="absolute bottom-0 left-0 right-0 pb-5 pr-5 flex justify-end">
         <SubLink href="/trips">過去の旅を見る</SubLink>
       </footer>
 
+      {/* ピン追加ボトムシート */}
+      <PinBottomSheet
+        key={pinOpen ? "pin-open" : "pin-closed"}
+        open={pinOpen}
+        onClose={() => setPinOpen(false)}
+        onSaved={(msg) => showToast(msg ?? "保存しました")}
+      />
+
+      {/* 写真選択（TOPボタンから直接開く） */}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={handleFiles}
+      />
+
+      {/* 進捗/結果 overlay */}
+      <PhotoImportOverlay
+        open={open}
+        stage={stage}
+        progress={progress}
+        result={result}
+        onClose={close}
+        onReopenPicker={openPicker} // 写真をもう一度選ぶ
+      />
+
+      {/* トースト */}
       <Toast
         message={toastMessage}
         visible={toastVisible}
@@ -202,7 +256,15 @@ function EmptyState({
 //-------------------------//
 //    activeな旅がある場合.   //
 //-------------------------//
-function ActiveTrip({ trip }: { trip: Trip }) {
+function ActiveTrip({
+  trip,
+  onOpenPin,
+  onImportPhotos,
+}: {
+  trip: Trip;
+  onOpenPin: () => void;
+  onImportPhotos: () => void;
+}) {
   const title = trip.title ?? "旅";
 
   return (
@@ -220,18 +282,14 @@ function ActiveTrip({ trip }: { trip: Trip }) {
       </Link>
 
       <div className="grid grid-cols-2 gap-3">
-        <Button type="button" onClick={() => alert("現在地にピン（未実装）")}>
+        <Button type="button" onClick={onOpenPin}>
           <span className="inline-flex items-center justify-center gap-2">
             <MapPinPlus className="h-4 w-4" />
             現在地にピン
           </span>
         </Button>
 
-        <Button
-          type="button"
-          // variant="ghost"
-          onClick={() => alert("写真を取り込む（未実装）")}
-        >
+        <Button type="button" variant="ghost" onClick={onImportPhotos}>
           <span className="inline-flex items-center justify-center gap-2">
             <ImagePlus className="h-4 w-4" />
             写真を取り込む

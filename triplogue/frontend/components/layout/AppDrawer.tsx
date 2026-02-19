@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { X, NotebookPen, List, CreditCard, LogOut } from "lucide-react";
+import { NotebookPen, List, CreditCard, LogOut } from "lucide-react";
+import CloseButton from "../ui/CloseButton";
 
 type Props = {
   open: boolean; // ドロワーが開いているか閉じているか、外から状態をもらう
@@ -73,14 +74,7 @@ export default function AppDrawer({ open, onClose, onLogout }: Props) {
         {/* ヘッダー */}
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div className="text-sm font-semibold">Triplogue</div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
-            aria-label="Close drawer"
-          >
-            <X size={18} />
-          </button>
+          <CloseButton onClick={onClose} label="close" />
         </div>
 
         {/* ナビ + フッター（ログアウト固定） */}

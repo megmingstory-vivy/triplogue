@@ -61,7 +61,7 @@ export default function SignupPage() {
       setMessage(
         "確認メールを送信しました。メール内のリンクを開いて登録を完了してください。",
       );
-    } catch (e) {
+    } catch {
       setError("登録に失敗しました。時間をおいて再度お試しください。");
     } finally {
       setIsLoading(false);

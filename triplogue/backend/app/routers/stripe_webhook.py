@@ -1,6 +1,5 @@
 import os
 
-# おおちゃんさんのサブスクリクションファイルができたらオッケー
 import stripe
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -21,6 +20,7 @@ def _require_env(name: str) -> str:
 
 
 def _get_sb_admin() -> Client:
+    """Webhook用に admin(SERVICE_ROLE) で Supabase Client を作る"""
     return create_client(
         _require_env("SUPABASE_URL"),
         _require_env("SUPABASE_SERVICE_ROLE_KEY"),
@@ -28,27 +28,25 @@ def _get_sb_admin() -> Client:
 
 
 def _set_stripe_api_key() -> None:
-    # Stripe SDKが参照するグローバルキーを毎回確実にセット
+    """Stripe SDKが参照するグローバルキーを毎回確実にセット"""
     stripe.api_key = _require_env("STRIPE_SECRET_KEY")
 
 
 @router.post("/webhook")
-async def stripe_webhook(
+async def handle_stripe_webhook(
     request: Request,
     sb: Client = Depends(_get_sb_admin),
 ):
     """
     Stripe webhook:
-    - 署名検証（Stripe-Signature + STRIPE_WEBHOOK_SECRET）
-    - subscriptions テーブル更新
+    - 署名検証（Stripe-Signature + whsec_...）
+    - subscriptionsテーブル更新
     """
-    # Stripeが送ってきた「生データ」と「署名」を取る
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature")
     if not sig_header:
         raise HTTPException(status_code=400, detail="Missing Stripe-Signature header")
 
-    # 1) 署名検証してイベントを復元
     try:
         event = stripe.Webhook.construct_event(
             payload=payload,
@@ -66,7 +64,7 @@ async def stripe_webhook(
     obj = (event.get("data") or {}).get("object") or {}
 
     try:
-        # A) 初回課金完了（Checkout）→ subscription を取得してDBへ（確実）
+        # A) Checkout完了（初回決済）
         if event_type == "checkout.session.completed":
             user_id = (obj.get("metadata") or {}).get("user_id")
             customer_id = obj.get("customer")
@@ -88,12 +86,12 @@ async def stripe_webhook(
                     canceled_at=sub.get("canceled_at"),
                 )
 
-        # B) サブスク作成/更新/解約
-        elif event_type in {
+        # B) サブスク状態変化（作成/更新/削除）
+        elif event_type in (
             "customer.subscription.created",
             "customer.subscription.updated",
             "customer.subscription.deleted",
-        }:
+        ):
             user_id = (obj.get("metadata") or {}).get("user_id")
             customer_id = obj.get("customer")
             subscription_id = obj.get("id")
@@ -110,8 +108,8 @@ async def stripe_webhook(
                 canceled_at=obj.get("canceled_at"),
             )
 
-        # C) 支払い成功/失敗（必要なら）
-        elif event_type in {"invoice.payment_succeeded", "invoice.payment_failed"}:
+        # C) 請求結果（任意）
+        elif event_type in ("invoice.payment_succeeded", "invoice.payment_failed"):
             customer_id = obj.get("customer")
             subscription_id = obj.get("subscription")
 
@@ -132,17 +130,13 @@ async def stripe_webhook(
                     canceled_at=sub.get("canceled_at"),
                 )
 
-        # D) それ以外は無視（200返すのが大事）
+        # D) その他は無視（200返す）
         else:
             pass
 
     except HTTPException:
         raise
     except Exception as e:
-        # webhookはStripeがリトライするので、500を返すと再送される
         raise HTTPException(status_code=500, detail=f"Webhook handler failed: {e}")
 
     return {"received": True, "type": event_type}
-
-
-# ko

@@ -174,6 +174,11 @@ def read_trip(
     current_user=Depends(get_current_user),
     sb: Client = Depends(get_sb),
 ):
+    # 0) current_userの安全化
+    uid = current_user.get("id") if isinstance(current_user, dict) else None
+    if not uid:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
     # 1) trip取得
     try:
         res = (
@@ -193,23 +198,31 @@ def read_trip(
         raise HTTPException(status_code=404, detail="Trip not found")
 
     # 2) ownerチェック
-    if trip.get("user_id") != current_user.get("id"):
+    if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
     # 3) 課金チェック + 無料枠刻印
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, current_user["id"], trip)
+        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to evaluate access control")
 
-    if not allowed:
-        raise HTTPException(status_code=402, detail="Subscription required")
-
-    # 4) stale判定
+    # 4) stale判定（ロック中でも返したいならここで計算）
     g = parse_iso(trip.get("generated_at"))
     m = parse_iso(trip.get("last_material_at"))
     is_stale = bool(g and m and m > g)
 
+    # 5) ロック中レスポンス（200で返す）
+    if not allowed:
+        return {
+            "trip_id": trip.get("id"),
+            "is_locked": True,
+            "text": "",
+            "has_updates_since_generated": is_stale,  # ロック中でも更新有無は返してOK
+            "lock_reason": "subscription_required",
+        }
+
+    # 6) ロック解除レスポンス
     return {
         "trip_id": trip.get("id"),
         "is_locked": False,

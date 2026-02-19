@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 let cached: SupabaseClient | undefined;
 
@@ -10,6 +11,7 @@ export function getSupabaseClient(): SupabaseClient | null {
 
   if (!url || !anon) return null;
 
-  cached = createClient(url, anon);
+  cached = createBrowserClient(url, anon);
   return cached;
 }
+

@@ -30,7 +30,7 @@ def _sb_user(token: str):
     anon_key = os.environ["SUPABASE_ANON_KEY"]
 
     sb = create_client(url, anon_key)
-    sb.postgrest.auth(token)  # ←ここでBearerを設定
+    sb.postgrest.auth(token)  # ←ここでBearerを設定#
     return sb
 
 

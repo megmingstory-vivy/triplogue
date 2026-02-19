@@ -1,15 +1,14 @@
-// components/trips/TripListCard.tsx
-// 旅一覧カード
-
 "use client";
 
 import Image from "next/image";
 import Link from "next/link";
-import Card from "../ui/Card";
+import { ChevronRight } from "lucide-react";
+
+import Card from "@/components/ui/Card";
 
 type TripStatusUI = "readable" | "waiting" | "active" | "needs_update";
 
-type TripListCardProps = {
+export type TripListCardProps = {
   id: string;
   title: string;
   dateLabel: string | null; // "2025年10月" など
@@ -24,108 +23,110 @@ function badgeFor(status: TripStatusUI) {
         text: "読める",
         className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
       };
-    case "needs_update":
-      return {
-        text: "更新あり",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
-      };
     case "waiting":
       return {
-        text: "準備中",
+        text: "文章化待ち",
         className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
       };
     case "active":
       return {
-        text: "準備中",
+        text: "進行中",
+        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+      };
+    case "needs_update":
+      return {
+        text: "更新あり",
         className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
       };
   }
 }
 
 function ctaFor(status: TripStatusUI) {
-  // ここは遷移先をあなたの導線に合わせて調整
   switch (status) {
     case "readable":
-      return { text: "読む", href: (id: string) => `/read/trips/${id}` };
+      return "読む";
     case "waiting":
-      // まとめる: 生成フローへ（確認→ローディング→読む へ）
-      return {
-        text: "まとめる",
-        href: (id: string) => `/trips/${id}/generate`,
-      };
-    case "needs_update":
-      return {
-        text: "更新する",
-        href: (id: string) => `/trips/${id}/generate`,
-      };
+      return "まとめる";
     case "active":
-      return { text: "更新する", href: (id: string) => `/trips/${id}/edit` };
+      return "編集する";
+    case "needs_update":
+      return "更新する";
   }
 }
 
-export default function TripListCard(props: TripListCardProps) {
-  const { id, title, dateLabel, thumbnailUrl, status } = props;
+function hrefFor(id: string, status: TripStatusUI) {
+  // 方針：active は編集へ直行、それ以外は読むへ
+  if (status === "active") return `/trips/${id}/edit`;
+  return `/read/trips/${id}`;
+}
+
+export default function TripListCard({
+  id,
+  title,
+  dateLabel,
+  thumbnailUrl,
+  status,
+}: TripListCardProps) {
   const badge = badgeFor(status);
   const cta = ctaFor(status);
+  const href = hrefFor(id, status);
+
+  const hasThumb = Boolean(thumbnailUrl);
 
   return (
-    <Card noPadding>
-      {/* バッジ：常に右上・内側 */}
-      <div className="absolute right-3 top-3 z-10">
-        <span
-          className={[
-            "inline-flex items-center rounded-full px-2.5 py-1",
-            "text-[11px] font-medium ring-1 ring-inset",
-            "backdrop-blur-[1px]",
-            badge.className,
-          ].join(" ")}
-        >
-          {badge.text}
-        </span>
-      </div>
-
-      {/* サムネ（あれば上部に横長） */}
-      {thumbnailUrl ? (
-        <div className="relative h-[130px] w-full">
-          <Image
-            src={thumbnailUrl}
-            alt=""
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) 100vw, 600px"
-            priority={false}
-          />
-          {/* 写真の上にうっすら紙の膜（Triplogueの紙感） */}
-          <div className="absolute inset-0 bg-white/10" />
-        </div>
-      ) : null}
-
-      {/* コンテンツ：タイトル開始位置・日付・CTA位置を揃える */}
-      <div className="px-4 pb-4 pt-4">
-        <div className="min-w-0">
-          <div className="truncate text-[15px] font-semibold text-zinc-900">
-            {title}
-          </div>
-
-          <div className="mt-1 text-[12px] text-zinc-500">
-            {dateLabel ?? " "}
-          </div>
-        </div>
-
-        {/* CTA：カード下部・左揃え（全てテキスト） */}
-        <div className="mt-4">
-          <Link
-            href={cta.href(id)}
+    <Link href={href} className="block">
+      <Card
+        className={[
+          "p-0 overflow-hidden",
+          hasThumb ? "min-h-[270px]" : "min-h-[170px]",
+        ].join(" ")}
+      >
+        <div className="relative">
+          {/* Badge (右上・内側固定) */}
+          <span
             className={[
-              "inline-flex items-center",
-              "text-[13px] text-zinc-500 hover:text-zinc-800",
-              "transition-colors",
+              "absolute right-3 top-3 z-10",
+              "inline-flex items-center rounded-full px-2.5 py-1",
+              "text-[11px] font-medium ring-1 ring-inset backdrop-blur-[1px]",
+              badge.className,
             ].join(" ")}
           >
-            {cta.text}
-          </Link>
+            {badge.text}
+          </span>
+
+          {/* Thumbnail */}
+          {hasThumb && (
+            <div className="relative h-[132px] w-full">
+              <Image
+                src={thumbnailUrl as string}
+                alt=""
+                fill
+                sizes="(max-width: 640px) 100vw, 640px"
+                className="object-cover"
+                priority={false}
+              />
+            </div>
+          )}
         </div>
-      </div>
-    </Card>
+
+        {/* Body */}
+        <div className="px-4 pt-4 pb-4">
+          <div className="min-w-0">
+            <div className="truncate text-[15px] font-semibold text-zinc-900">
+              {title}
+            </div>
+            {dateLabel && (
+              <div className="mt-1 text-[12px] text-zinc-500">{dateLabel}</div>
+            )}
+          </div>
+
+          {/* CTA (カード下部・左揃え) */}
+          <div className="mt-5 flex items-center justify-between">
+            <div className="text-[13px] text-zinc-500">{cta}</div>
+            <ChevronRight className="h-4 w-4 text-zinc-300" />
+          </div>
+        </div>
+      </Card>
+    </Link>
   );
 }

@@ -77,6 +77,7 @@ export function usePhotoImportFlow(tripId: string | null) {
 
       // 🔥 backendへ
       const r = await importPhotosToPins(tripId, uploaded);
+      console.log("import result:", r); // log
 
       setProgress(100);
       setResult({

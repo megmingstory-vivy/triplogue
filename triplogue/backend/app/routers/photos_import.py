@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
 from datetime import datetime, timezone
 from io import BytesIO
@@ -38,6 +40,15 @@ def _require_sb():
             "Supabase client is not set. Call photos_import.set_supabase_client(sb) in main.py"
         )
     return _sb
+
+
+def _jwt_payload(token: str) -> dict:
+    try:
+        payload_b64 = token.split(".")[1]
+        pad = "=" * (-len(payload_b64) % 4)
+        return json.loads(base64.urlsafe_b64decode(payload_b64 + pad))
+    except Exception:
+        return {}
 
 
 # ===== 認証：Bearer JWT -> user_id =====

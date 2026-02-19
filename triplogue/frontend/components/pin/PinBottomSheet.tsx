@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import Button from "@/components/ui/button";
-import CloseButton from "../ui/CloseButton";
+import CloseButton from "@/components/ui/CloseButton";
 
 type Props = {
   open: boolean;

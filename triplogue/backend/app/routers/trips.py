@@ -288,7 +288,7 @@ def list_trips(user_id: str = Depends(current_user_id)):
 # GET /api/trips/active（進行中の旅を取得）
 # 進行中があれば返す / 無ければ trip=None を返す（作らない）
 # ----------------------------
-@router.get("/trips/active", response_model=TripCreateResponse)
+@router.get("/trips/active", response_model=TripActiveResponse)
 def get_active_trip(
     user_id: str = Depends(current_user_id),
 ):  # 「誰の旅を探すか」を確定させてから処理する

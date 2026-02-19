@@ -1,3 +1,5 @@
+import base64
+import json
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -22,9 +24,24 @@ def _require_sb():
     return _sb
 
 
+def _jwt_payload(token: str) -> dict:
+    try:
+        payload_b64 = token.split(".")[1]
+        pad = "=" * (-len(payload_b64) % 4)
+        return json.loads(base64.urlsafe_b64decode(payload_b64 + pad))
+    except Exception:
+        return {}
+
+
 # ===== 認証：Bearer JWT -> user_id（B方式のまま）=====
 # ※チームのauth.pyに統一できたら、この関数を get_current_user に差し替えればOK
 def get_user_id_from_bearer(authorization: str | None) -> str:
+    print(
+        "Authorization present:",
+        bool(authorization),
+        "head:",
+        (authorization or "")[:30],
+    )  # デバッグ
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing Bearer token")
     token = authorization.removeprefix("Bearer ").strip()
@@ -71,12 +88,12 @@ class TripDetail(BaseModel):
     has_updates_since_generated: bool
 
 
-class TripDetailResponse(BaseModel):
-    trip: TripDetail
-
-
 class TripCreateResponse(BaseModel):
     trip: TripDetail
+
+
+class TripActiveResponse(BaseModel):
+    trip: Optional[TripDetail]
 
 
 class TripPatchRequest(BaseModel):
@@ -84,6 +101,10 @@ class TripPatchRequest(BaseModel):
 
 
 class TripPatchResponse(BaseModel):
+    trip: TripDetail
+
+
+class TripDetailResponse(BaseModel):
     trip: TripDetail
 
 
@@ -261,6 +282,58 @@ def list_trips(user_id: str = Depends(current_user_id)):
         )
 
     return TripsListResponse(trips=trips)
+
+
+# ----------------------------
+# GET /api/trips/active（進行中の旅を取得）
+# 進行中があれば返す / 無ければ trip=None を返す（作らない）
+# ----------------------------
+@router.get("/trips/active", response_model=TripCreateResponse)
+def get_active_trip(
+    user_id: str = Depends(current_user_id),
+):  # 「誰の旅を探すか」を確定させてから処理する
+    sb = _require_sb()  # Supabase接続
+
+    # --- 進行中の旅を検索 ---#
+    # ・user_id が一致
+    # ・status = "active"
+    # ・新しい順
+    # ・1件だけ.   つまり「最新の進行中の旅を1つだけ探す」
+    existing = (
+        sb.table("trips")
+        .select("*")
+        .eq("user_id", user_id)
+        .eq("status", "active")
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    # 旅が無い場合（新規作成はしない）
+    row = (existing.data or [None])[0]
+    if not row:
+        return TripActiveResponse(trip=None)
+
+    # --- 生成状態のチェック ---#
+    has_generated_text = row.get("generated_text") is not None  # 生成済みかどうか
+    generated_at = row.get("generated_at")  # いつ文章を生成したか
+    last_material_at = row.get(
+        "last_material_at"
+    )  # 素材（pinや写真）が最後に更新された時間
+    has_updates = has_updates_since_generated(
+        generated_at, last_material_at
+    )  # 生成後に素材が変わっていないか？
+
+    # --- レスポンス構築 ---#
+    return TripActiveResponse(
+        trip=TripDetail(
+            id=row["id"],
+            status=row["status"],
+            title=row.get("title"),
+            generated_at=generated_at,
+            has_generated_text=has_generated_text,
+            has_updates_since_generated=has_updates,
+        )
+    )
 
 
 # ----------------------------

@@ -8,7 +8,16 @@ from supabase import create_client
 
 # routers
 # 2/1/8追記: ルーターからSupabaseクライアントを注入する方式に変更
-from app.routers import photos_import, pins, subscription, trip_pins, trips
+# ====== ★2/14追記: photos_import を読み込む（importだけならこの位置でOK） ======
+# ストライプ関連
+from app.routers import (
+    photos_import,
+    pins,
+    stripe_webhook,
+    subscription,
+    trip_pins,
+    trips,
+)
 from app.routers.me import router as me_router
 
 load_dotenv()
@@ -46,6 +55,9 @@ app.include_router(trip_pins.router)
 app.include_router(me_router)
 app.include_router(trips.router)
 app.include_router(pins.router)
+# ====== 2/19追記
+app.include_router(stripe_webhook.router)
+# ====== ★2/14追記: photos_import の router 登録（app定義の「後」に置く） ======
 app.include_router(photos_import.router)
 # 2/18追記: subscriptionルーターも追加
 app.include_router(subscription.router)

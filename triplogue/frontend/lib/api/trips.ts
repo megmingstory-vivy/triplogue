@@ -1,6 +1,6 @@
 // lib/api/trips.ts
 // API呼び出し,fetchだけ担当
-// NEXT_PUBLIC_API_BASE_URL 不要
+// ・NEXT_PUBLIC_API_BASE_URL 不要
 
 // lib/api/trips.ts
 import { getSupabaseClient } from "@/lib/supabase/client";

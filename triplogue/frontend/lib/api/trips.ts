@@ -107,28 +107,26 @@ export async function getActiveTrip(): Promise<{ trip: TripCard | null }> {
 //---------------------------//
 //     LLM生成（読む）        //
 //---------------------------//
-export async function generateTrip(token: string, tripId: string) {
-  const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (!API_BASE) throw new Error("API base URL not set");
+export async function generateTrip(tripId: string) {
+  const token = await getAccessToken();
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000); // 30秒（生成なので少し長め）
+  const timer = setTimeout(() => controller.abort(), 30_000);
 
   try {
-    const res = await fetch(`${API_BASE}/api/trips/${tripId}/generate`, {
+    const res = await fetch(`/api/trips/${tripId}/generate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      // body が不要なら消してOK（バックが body なし対応ならそのままで問題なし）
-      body: JSON.stringify({}),
+      body: JSON.stringify({}), // バックが body 不要なら消してOK
       signal: controller.signal,
     });
 
     const text = await res.text();
     if (!res.ok) {
-      throw new Error(`Failed to generate: ${res.status}: ${text}`);
+      throw new Error(`generateTrip_failed:${res.status}:${text}`);
     }
 
     // 返却が JSON の想定

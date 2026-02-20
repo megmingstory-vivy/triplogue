@@ -175,8 +175,8 @@ def read_trip(
     sb: Client = Depends(get_sb),
 ):
     # 0) current_user の型差を吸収して user_id を統一
-    user_id = _current_user_id(current_user)
-    if not user_id:
+    uid = _current_user_id(current_user)
+    if not uid:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     # 1) trip取得
@@ -199,23 +199,23 @@ def read_trip(
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
 
-    # 2) ownerチェック（generate/regenerate と同じ）
-    if trip.get("user_id") != user_id:
+    # 2) ownerチェック
+    if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    # 3) 課金チェック + 無料枠刻印（generate/regenerate と同じ）
+    # 3) 課金チェック + 無料枠刻印
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, user_id, trip)
+        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
     except Exception:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to evaluate access control")
 
-    # 4) stale判定（素材更新が生成後に入ってたら True）
+    # 4) stale判定
     g = parse_iso(trip.get("generated_at"))
     m = parse_iso(trip.get("last_material_at"))
     has_updates_since_generated = bool(g and m and m > g)
 
-    # 5) read は「見れるかどうか」を返すだけ。ロック中は 200 で返す（現状踏襲）
+    # 5) read は「見れるかどうか」を返すだけ（ロック中も 200 で返す）
     if not allowed:
         return {
             "trip_id": trip.get("id"),

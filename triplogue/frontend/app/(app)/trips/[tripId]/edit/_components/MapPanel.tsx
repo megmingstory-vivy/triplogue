@@ -12,7 +12,7 @@ export default function MapPanel({
   onMapClick?: (coords: { lat: number; lng: number }) => void;
 }) {
   return (
-    <div className="aspect-[16/6] w-full rounded-sm border border-zinc-200 bg-zinc-50">
+    <div className="aspect-[16/8] w-full rounded-sm border border-zinc-200 bg-zinc-50">
       <TripMap pins={pins} onMapClick={onMapClick} />
     </div>
   );

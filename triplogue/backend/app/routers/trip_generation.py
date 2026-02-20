@@ -42,6 +42,7 @@ def _current_user_id(user) -> str:
     return user.id if hasattr(user, "id") else user["id"]
 
 
+#
 # ----------------------------
 # Utils
 # ----------------------------
@@ -174,18 +175,25 @@ def read_trip(
     current_user=Depends(get_current_user),
     sb: Client = Depends(get_sb),
 ):
+    # 0) current_user の型差を吸収して user_id を統一
+    uid = _current_user_id(current_user)
+    if not uid:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
     # 1) trip取得
     try:
         res = (
             sb.table("trips")
             .select(
-                "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
+                "id,user_id,status,title,generated_text,generated_at,"
+                "last_material_at,is_free_readable"
             )
             .eq("id", trip_id)
             .maybe_single()
             .execute()
         )
     except Exception:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to fetch trip")
 
     trip = getattr(res, "data", None)
@@ -193,28 +201,42 @@ def read_trip(
         raise HTTPException(status_code=404, detail="Trip not found")
 
     # 2) ownerチェック
-    if trip.get("user_id") != current_user.get("id"):
+    if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
     # 3) 課金チェック + 無料枠刻印
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, current_user["id"], trip)
+        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
     except Exception:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to evaluate access control")
-
-    if not allowed:
-        raise HTTPException(status_code=402, detail="Subscription required")
 
     # 4) stale判定
     g = parse_iso(trip.get("generated_at"))
     m = parse_iso(trip.get("last_material_at"))
-    is_stale = bool(g and m and m > g)
+    has_updates_since_generated = bool(g and m and m > g)
 
+    # 5) read は「見れるかどうか」を返すだけ（ロック中も 200 で返す）
+    if not allowed:
+        return {
+            "trip_id": trip.get("id"),
+            "status": trip.get("status"),
+            "title": trip.get("title"),
+            "is_locked": True,
+            "text": "",
+            "has_updates_since_generated": has_updates_since_generated,
+            "lock_reason": "subscription_required",
+        }
+
+    # 6) ロック解除
     return {
         "trip_id": trip.get("id"),
+        "status": trip.get("status"),
+        "title": trip.get("title"),
         "is_locked": False,
         "text": trip.get("generated_text") or "",
-        "has_updates_since_generated": is_stale,
+        "generated_at": trip.get("generated_at"),
+        "has_updates_since_generated": has_updates_since_generated,
     }
 
 

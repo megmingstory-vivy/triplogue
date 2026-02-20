@@ -21,6 +21,7 @@ import ArchiveTripModal from "./_components/ArchiveTripModal";
 import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { movePin, patchPin } from "@/lib/api/pins";
 
 // 地図ピンDBのGETで描画pins 型2/17さいとみ
 type Pin = {
@@ -31,13 +32,6 @@ type Pin = {
   lat: number;
   lng: number;
 };
-
-// 並び替え用（「配列の中の2つの要素を入れ替える関数」）
-function swap<T>(arr: T[], i: number, j: number) {
-  const next = [...arr]; // 元の配列をコピー
-  [next[i], next[j]] = [next[j], next[i]]; // 分割代入:i番目とj番目を交換
-  return next;
-}
 
 export default function TripEditClient({
   tripId: _tripId,
@@ -50,6 +44,8 @@ export default function TripEditClient({
 
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
+
+  const [moving, setMoving] = useState(false);
 
   const runArchive = async () => {
     if (archiving) return;
@@ -193,31 +189,77 @@ export default function TripEditClient({
   };
 
   //-----------------------//
-  //     「入れ替え」関数
+  //     「入れ替え」関数（move詳細はpins.tsx）
   //-----------------------//
-  const swapInModal = (dir: "prev" | "next") => {
+  const swapInModal = async (dir: "prev" | "next") => {
     if (!modalPinId) return;
+    if (!_tripId || _tripId === "undefined") return;
+    if (moving) return;
 
+    // 現在位置（スクロール用）
     const from = pins.findIndex((p) => p.id === modalPinId);
     if (from < 0) return;
 
     const to = dir === "prev" ? from - 1 : from + 1;
     if (to < 0 || to >= pins.length) return;
 
-    // 配列だけ更新
-    setPins((prev) => swap(prev, from, to));
+    setMoving(true);
+    try {
+      // move APIを叩く
+      await movePin({
+        tripId: _tripId,
+        pinId: modalPinId,
+        direction: dir === "prev" ? "left" : "right",
+      });
 
-    // URLはそのまま（pinId固定）
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("pinId", modalPinId);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      console.log("moved", dir, modalPinId);
 
-    // カルーセルを寄せる
-    requestAnimationFrame(() => {
-      const el = carouselRef.current;
-      if (!el) return;
-      el.scrollTo({ left: el.clientWidth * to, behavior: "smooth" });
-    });
+      // そのあと pins をGETし直して setPins
+      const sb = getSupabaseClient();
+      if (!sb) throw new Error("Supabase client not initialized");
+
+      const { data } = await sb.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Not authenticated");
+
+      const res = await fetch(`/api/trips/${_tripId}/pins`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("GET pins failed");
+
+      const rows = (await res.json()) as Pin[];
+      setPins(rows);
+
+      // 返り値に合わせて pins を更新
+      // パターンA: move APIが「配列」を返す場合
+      // setPins(r);
+
+      // パターンB: move APIが { pins: [...] } を返す場合（こっちが多い）
+      // setPins(r.pins);
+
+      // URLはそのまま（pinId固定）
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("pinId", modalPinId);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+
+      // GET後の rows から “本当の位置” を探してスクロール
+      const nextIndex = rows.findIndex((p) => p.id === modalPinId);
+      if (nextIndex >= 0) {
+        // カルーセルを寄せる
+        requestAnimationFrame(() => {
+          const el = carouselRef.current;
+          if (!el) return;
+          el.scrollTo({ left: el.clientWidth * nextIndex, behavior: "smooth" });
+        });
+      }
+    } catch (e) {
+      console.error(e);
+      alert("順番の変更に失敗しました");
+    } finally {
+      setMoving(false);
+    }
   };
 
   //-----------------------//
@@ -236,22 +278,9 @@ export default function TripEditClient({
   };
 
   // ===============================
-  // ピンのPATCH
+  // ピンのPATCH(詳細はpins.tsx)
   // ===============================
   const handleSave = async (pinId: string) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      alert("Supabase client not initialized");
-      return;
-    }
-
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) {
-      alert("ログイン情報が取れませんでした");
-      return;
-    }
-
     // ★モーダルで編集してる値を使う
     const patch: Record<string, unknown> = {};
     if (editOneLiner !== (activePin?.one_liner ?? ""))
@@ -265,40 +294,27 @@ export default function TripEditClient({
       return;
     }
 
-    // localhost運用に変更
-    console.log("PATCH url", `/api/pins/${pinId}`, patch);
+    try {
+      const updated = await patchPin(pinId, patch);
 
-    const res = await fetch(`/api/pins/${pinId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(patch),
-    });
+      // pins state 更新
+      setPins((prev) =>
+        prev.map((p) => (p.id === pinId ? { ...p, ...updated } : p)),
+      );
 
-    if (!res.ok) {
-      console.error(await res.text());
+      // 下書きクリア（任意）
+      setDraftByPinId((prev) => {
+        const next = { ...prev };
+        delete next[pinId];
+        return next;
+      });
+
+      // モーダル閉じる（任意）
+      closeModal();
+    } catch (e) {
+      console.error(e);
       alert("更新失敗");
-      return;
     }
-
-    const updated = await res.json();
-
-    // pins state 更新
-    setPins((prev) =>
-      prev.map((p) => (p.id === pinId ? { ...p, ...updated } : p)),
-    );
-
-    // 下書きクリア（任意）
-    setDraftByPinId((prev) => {
-      const next = { ...prev };
-      delete next[pinId];
-      return next;
-    });
-
-    // モーダル閉じる（任意）
-    closeModal();
   };
 
   return (
@@ -530,7 +546,7 @@ export default function TripEditClient({
                       type="button"
                       className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
                       onClick={() => swapInModal("prev")}
-                      disabled={modalIndex == null || modalIndex <= 0}
+                      disabled={moving || modalIndex == null || modalIndex <= 0}
                       aria-label="前と入れ替え"
                     >
                       <ChevronLeft size={18} strokeWidth={2} />
@@ -547,7 +563,9 @@ export default function TripEditClient({
                       className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
                       onClick={() => swapInModal("next")}
                       disabled={
-                        modalIndex == null || modalIndex >= pins.length - 1
+                        moving ||
+                        modalIndex == null ||
+                        modalIndex >= pins.length - 1
                       }
                       aria-label="次と入れ替え"
                     >

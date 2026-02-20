@@ -414,7 +414,7 @@ export default function TripEditClient({
 
         <Button
           variant="ghost"
-          className="font-semibold text-zinc-600 hover:text-zinc-700 hover:underline"
+          className="font-medium text-zinc-600 hover:text-zinc-700 hover:underline"
           onClick={() => setArchiveOpen(true)}
         >
           旅を終える

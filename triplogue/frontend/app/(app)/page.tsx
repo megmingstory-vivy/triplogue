@@ -269,7 +269,7 @@ function ActiveTrip({
           </span>
         </Button>
 
-        <Button type="button" variant="ghost" onClick={onImportPhotos}>
+        <Button type="button" onClick={onImportPhotos}>
           <span className="inline-flex items-center justify-center gap-2">
             <ImagePlus className="h-4 w-4" />
             写真を取り込む
@@ -279,3 +279,5 @@ function ActiveTrip({
     </div>
   );
 }
+
+// variant="ghost"

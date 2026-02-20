@@ -103,39 +103,3 @@ export async function getActiveTrip(): Promise<{ trip: TripCard | null }> {
 
   return res.json();
 }
-
-//---------------------------//
-//     LLM生成（読む）        //
-//---------------------------//
-export async function generateTrip(tripId: string) {
-  const token = await getAccessToken();
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
-
-  try {
-    const res = await fetch(`/api/trips/${tripId}/generate`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({}), // バックが body 不要なら消してOK
-      signal: controller.signal,
-    });
-
-    const text = await res.text();
-    if (!res.ok) {
-      throw new Error(`generateTrip_failed:${res.status}:${text}`);
-    }
-
-    // 返却が JSON の想定
-    return JSON.parse(text) as {
-      trip_id: string;
-      generated_at: string | null;
-      generated_text: string;
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}

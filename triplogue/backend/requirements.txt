@@ -11,4 +11,3 @@ pytest
 pytest-asyncio
 pytest-mock
 stripe
-openai>=1.0.0

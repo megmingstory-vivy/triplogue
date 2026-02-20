@@ -243,17 +243,16 @@ def read_trip(
 # ----------------------------
 # Generate
 # ----------------------------
-
-
 @router.post("/{trip_id}/generate")
 def generate_trip(
     trip_id: str,
     current_user=Depends(get_current_user),
     sb: Client = Depends(get_sb),
 ):
-    user_id = (
-        current_user.get("id") if isinstance(current_user, dict) else current_user.id
-    )
+    # 0) current_user の型差を吸収して user_id を統一（readと同じ）
+    uid = _current_user_id(current_user)
+    if not uid:
+        raise HTTPException(status_code=401, detail="Unauthorized")
 
     # 1) trip取得
     try:
@@ -274,12 +273,12 @@ def generate_trip(
         raise HTTPException(status_code=404, detail="Trip not found")
 
     # 2) ownerチェック
-    if trip.get("user_id") != current_user.get("id"):
+    if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    # 3) 課金チェック + 無料枠刻印
+    # 3) 課金チェック + 無料枠刻印（uidで統一）
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, current_user["id"], trip)
+        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to evaluate access control")
 
@@ -312,12 +311,10 @@ def generate_trip(
     generated_at = _now_iso()
 
     # 6) 保存
-    import traceback
-
     try:
         sb.table("trips").update(
             {"generated_text": generated_text, "generated_at": generated_at}
-        ).eq("id", trip_id).eq("user_id", user_id).execute()
+        ).eq("id", trip_id).eq("user_id", uid).execute()
     except Exception:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to save generated text")
@@ -352,21 +349,15 @@ def generate_trip(
 # ----------------------------
 # Regenerate
 # ----------------------------
-
-
 @router.post("/{trip_id}/regenerate")
 def regenerate_trip(
     trip_id: str,
     current_user=Depends(get_current_user),
     sb: Client = Depends(get_sb),
 ):
-    # current_user の型差を吸収して user_id を統一
-    user_id = (
-        current_user.get("id")
-        if isinstance(current_user, dict)
-        else getattr(current_user, "id", None)
-    )
-    if not user_id:
+    # 0) current_user の型差を吸収して user_id を統一（read/generateと同じ）
+    uid = _current_user_id(current_user)
+    if not uid:
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     # 1) trip取得
@@ -388,7 +379,7 @@ def regenerate_trip(
         raise HTTPException(status_code=404, detail="Trip not found")
 
     # 2) ownerチェック
-    if trip.get("user_id") != user_id:
+    if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
     # 3) 課金チェック + 無料枠刻印
@@ -397,7 +388,7 @@ def regenerate_trip(
     # except Exception:
     #     raise HTTPException(status_code=500, detail="Failed to evaluate access control")
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, user_id, trip)
+        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
     except Exception:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to evaluate access control")
@@ -433,18 +424,17 @@ def regenerate_trip(
     generated_text = generate_from_trip_data(trip, pins)
     generated_at = _now_iso()
 
-    # 6) 保存
+    # 6) 保存（uidでも絞る）
     try:
         upd = (
             sb.table("trips")
             .update({"generated_text": generated_text, "generated_at": generated_at})
             .eq("id", trip_id)
+            .eq("user_id", uid)
             .execute()
         )
-
-        if not upd.data:
+        if not getattr(upd, "data", None):
             raise HTTPException(status_code=500, detail="Update failed")
-
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to save generated text")
 

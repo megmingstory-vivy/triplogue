@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
-import { generateTrip } from "@/lib/api/trips";
+import { generateTrip, readTrip, regenerateTrip } from "@/lib/api/llm";
 
 //--- このページで必要な情報をひとまとめにした “読み取り用モデル” ---//
 type TripReadModel = {
@@ -75,6 +75,9 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
   const [generatedText, setGeneratedText] = useState<string>(
     model.generatedText,
   );
+  const [localSubscribed, setLocalSubscribed] = useState(false);
+
+  const effectiveSubscribed = model.isSubscribed || localSubscribed;
 
   //----- サブスク境界をつくる -----generatedText から作るようmodel削除2/19さいとみ//
   const allParagraphs = useMemo(
@@ -118,6 +121,8 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
   //--- 実際の更新処理 runUpdate ---//
   const runUpdate = async () => {
+    if (!tripId || tripId === "undefined") return;
+
     // UI : 確認を閉じて「更新中」にする
     setConfirmOpen(false);
     setIsUpdating(true);
@@ -127,28 +132,20 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
     //--- 「最低1秒」+「API完了」両方が終わったら次へ ---//
     try {
-      // TODO: API差し替え
-      // いまは擬似的に成功/失敗を作る
-      const apiCall = new Promise<void>((resolve, reject) => {
-        setTimeout(() => {
-          const ok = true; // 失敗テストしたいとき false
-          if (ok) {
-            resolve();
-          } else {
-            reject(new Error("failed"));
-          }
-        }, 600);
-      });
+      // regenerate API
+      const apiCall = regenerateTrip(tripId);
 
-      await Promise.all([minDuration, apiCall]);
+      const [, result] = await Promise.all([minDuration, apiCall]);
 
-      // 成功時：通知なし、先頭へ、全文を置き換え（※今は仮なので置換サンプル）
+      // mixed keys 吸収
+      const newText = (result.generated_text ?? result.text ?? "").toString();
+
+      setGeneratedText(newText);
+
+      // 成功時：先頭へ
       topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
-
-      // 本番ではここで fetchedText を state に入れる
-      // setText(fetchedText)
-    } catch {
-      // 失敗時：本文は変えない、位置も変えない、トーストなし。最後に更新解除
+    } catch (e) {
+      console.error(e);
     } finally {
       setIsUpdating(false);
     }
@@ -156,6 +153,8 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
   //----- 生成処理 -----2/19APIへ差し替えさいとみ//
   const runGenerate = async () => {
+    if (!tripId || tripId === "undefined") return;
+
     setGenModalOpen(false);
     setIsGenerating(true);
 
@@ -265,20 +264,20 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
         <section
           className={[
             "text-[16px] leading-[1.8] sm:text-[17px]",
-            model.isSubscribed && isUpdating
+            effectiveSubscribed && isUpdating
               ? "pointer-events-none select-none opacity-70"
               : "", // 更新中に本文を触れなくする
           ].join(" ")}
         >
           {/* 冒頭0行目 */}
-          {model.isSubscribed && hasGeneratedText && (
+          {effectiveSubscribed && hasGeneratedText && (
             <p className="mt-12 mb-[1.3em] text-[15px] leading-[1.8] text-zinc-500">
               {model.introLine}
             </p>
           )}
 
           {/* 本文 */}
-          {model.isSubscribed &&
+          {effectiveSubscribed &&
             hasGeneratedText &&
             allParagraphs.map((p, idx) => (
               <p
@@ -293,7 +292,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
             ))}
 
           {/* 文章化待ちゲート（加入済みだが文章がない場合） */}
-          {model.isSubscribed && !hasGeneratedText && (
+          {effectiveSubscribed && !hasGeneratedText && (
             <div className="my-10 py-10 text-center">
               <div className="text-[14px] leading-6 text-zinc-700">
                 この旅は、まだ文章になっていません。
@@ -322,7 +321,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
           {/*--- 未加入の境界 ---*/}
           {/* 未加入 かつ まだ隠れてる段落があるという条件 */}
-          {!model.isSubscribed && (
+          {!effectiveSubscribed && (
             <div className="my-10 border-zinc-200 py-10 text-center">
               <div className="text-[14px] leading-6 text-zinc-700">
                 この先は、旅を文章として
@@ -332,7 +331,22 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
               <button
                 type="button"
                 className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100"
-                onClick={() => router.push("/plans")}
+                disabled={!tripId || tripId === "undefined"}
+                onClick={async () => {
+                  if (!tripId || tripId === "undefined") return;
+                  try {
+                    const result = await readTrip(tripId);
+                    setGeneratedText(result.text ?? "");
+                    setLocalSubscribed(true); // このページ内で“読める状態”にする
+                    topRef.current?.scrollIntoView({
+                      behavior: "auto",
+                      block: "start",
+                    });
+                  } catch (e) {
+                    console.error(e);
+                    alert(e instanceof Error ? e.message : "read failed");
+                  }
+                }}
               >
                 読む
               </button>
@@ -340,7 +354,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
           )}
 
           {/* EXIFなし注記（本文の最後の段落のあと／更新するの前） */}
-          {model.isSubscribed &&
+          {effectiveSubscribed &&
             hasGeneratedText &&
             model.hasExiflessPhotos && (
               <div className="mt-14 text-[13px] leading-6 text-zinc-500">
@@ -349,7 +363,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
             )}
 
           {/* “更新する” の位置（アンカー） */}
-          {model.isSubscribed && hasGeneratedText && (
+          {effectiveSubscribed && hasGeneratedText && (
             <>
               <div
                 ref={confirmAnchorRef}

@@ -122,7 +122,7 @@ def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
       - または subscription 有効
 
     無料枠:
-      - 実行時に先着2件だけ trips.is_free_readable=true を刻印
+      - 実行時に先着1件だけ trips.is_free_readable=true を刻印
     """
     # 1) 既に無料解放されているならOK
     if trip.get("is_free_readable") is True:
@@ -142,7 +142,7 @@ def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
     )
     free_count = getattr(count_res, "count", 0) or 0
 
-    if free_count < 2:
+    if free_count < 1:
         sb.table("trips").update({"is_free_readable": True}).eq("id", trip["id"]).eq(
             "user_id", user_id
         ).execute()
@@ -164,11 +164,62 @@ def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
     return False, trip
 
 
-# ----------------------------
-# Read
-# ----------------------------
+def can_generate_without_stamping(sb: Client, user_id: str, trip: dict) -> bool:
+    """
+    generate を実行してよいか（刻印はしない）
+    許可条件:
+      - trip.is_free_readable == True
+      - または subscription 有効
+      - または free枠が残っている（count < 1）
+    """
+    if trip.get("is_free_readable") is True:
+        return True
+
+    if subscription_is_active(sb, user_id):
+        return True
+
+    count_res = (
+        sb.table("trips")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .eq("is_free_readable", True)
+        .execute()
+    )
+    free_count = getattr(count_res, "count", 0) or 0
+    return free_count < 1
 
 
+def stamp_free_readable_if_available(sb: Client, user_id: str, trip_id: str) -> None:
+    """
+    generate 成功後に無料枠を消費（刻印）する。
+    - すでにsubscriptionなら刻印不要
+    - free枠が残っていれば trips.is_free_readable=true を付ける
+    """
+    if subscription_is_active(sb, user_id):
+        return
+
+    # まだ無料枠が残ってるかカウント（1枠）
+    count_res = (
+        sb.table("trips")
+        .select("id", count="exact")
+        .eq("user_id", user_id)
+        .eq("is_free_readable", True)
+        .execute()
+    )
+    free_count = getattr(count_res, "count", 0) or 0
+
+    if free_count >= 1:
+        return
+
+    # 自分のtripだけ刻印（念のため既にtrueのものは更新しない）
+    sb.table("trips").update({"is_free_readable": True}).eq("id", trip_id).eq(
+        "user_id", user_id
+    ).eq("is_free_readable", False).execute()
+
+
+# ----------------------------
+# .         read
+# ----------------------------
 @router.get("/{trip_id}/read")
 def read_trip(
     trip_id: str,
@@ -204,31 +255,20 @@ def read_trip(
     if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    # 3) 課金チェック + 無料枠刻印
-    try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
-    except Exception:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail="Failed to evaluate access control")
+    # 3) /read は課金判定しない（無料枠も消費しない）
+    #    生成済みなら text を返す、未生成なら空文字を返す
+
+    # try:
+    #   allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
+    # except Exception:
+    # traceback.print_exc()
+    # raise HTTPException(status_code=500, detail="Failed to evaluate access control")
 
     # 4) stale判定
     g = parse_iso(trip.get("generated_at"))
     m = parse_iso(trip.get("last_material_at"))
     has_updates_since_generated = bool(g and m and m > g)
 
-    # 5) read は「見れるかどうか」を返すだけ（ロック中も 200 で返す）
-    if not allowed:
-        return {
-            "trip_id": trip.get("id"),
-            "status": trip.get("status"),
-            "title": trip.get("title"),
-            "is_locked": True,
-            "text": "",
-            "has_updates_since_generated": has_updates_since_generated,
-            "lock_reason": "subscription_required",
-        }
-
-    # 6) ロック解除
     return {
         "trip_id": trip.get("id"),
         "status": trip.get("status"),
@@ -238,6 +278,32 @@ def read_trip(
         "generated_at": trip.get("generated_at"),
         "has_updates_since_generated": has_updates_since_generated,
     }
+    # - 課金判定・無料枠刻印を全部やめる
+    # - 生成済みなら text を返す、未生成なら空文字を返す
+    # - has_updates_since_generated はそのまま返す（UI判断に使える）
+
+    # # 5) read は「見れるかどうか」を返すだけ（ロック中も 200 で返す）
+    # if not allowed:
+    #     return {
+    #         "trip_id": trip.get("id"),
+    #         "status": trip.get("status"),
+    #         "title": trip.get("title"),
+    #         "is_locked": False,  # readはロックしない方針
+    #         "text": trip.get("generated_text") or "",
+    #         "generated_at": trip.get("generated_at"),
+    #         "has_updates_since_generated": has_updates_since_generated,
+    #     }
+
+    # # 6) ロック解除
+    # return {
+    #     "trip_id": trip.get("id"),
+    #     "status": trip.get("status"),
+    #     "title": trip.get("title"),
+    #     "is_locked": False,
+    #     "text": trip.get("generated_text") or "",
+    #     "generated_at": trip.get("generated_at"),
+    #     "has_updates_since_generated": has_updates_since_generated,
+    # }
 
 
 # ----------------------------
@@ -276,10 +342,11 @@ def generate_trip(
     if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    # 3) 課金チェック + 無料枠刻印（uidで統一）
+    # 3) generate の許可判定（ここでは刻印しない）
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
+        allowed = can_generate_without_stamping(sb, uid, trip)
     except Exception:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to evaluate access control")
 
     if not allowed:
@@ -319,11 +386,20 @@ def generate_trip(
         traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to save generated text")
 
+    # 保存が成功した後に無料枠を消費（刻印）する
+    try:
+        stamp_free_readable_if_available(sb, uid, trip_id)
+    except Exception:
+        # ここは生成自体は成功しているので、刻印失敗で全体を失敗にしない方針
+        # （必要ならログだけ）
+        traceback.print_exc()
+
     return {
         "trip_id": trip_id,
         "generated_at": generated_at,
         "generated_text": generated_text,
     }
+
     # 下記、上記へ差し替え2/18さいとみ
     # try:
     #     upd = (
@@ -347,8 +423,11 @@ def generate_trip(
 
 
 # ----------------------------
-# Regenerate
+#        regenerate
 # ----------------------------
+# regenerateはサブスク必須とする。
+
+
 @router.post("/{trip_id}/regenerate")
 def regenerate_trip(
     trip_id: str,
@@ -382,19 +461,15 @@ def regenerate_trip(
     if trip.get("user_id") != uid:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    # 3) 課金チェック + 無料枠刻印
-    # try:
-    #     allowed, trip = ensure_access_and_maybe_stamp(sb, user_id, trip)
-    # except Exception:
-    #     raise HTTPException(status_code=500, detail="Failed to evaluate access control")
+    # 3) regenerate はサブスク必須（無料枠では不可）
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, uid, trip)
+        if not subscription_is_active(sb, uid):
+            raise HTTPException(status_code=402, detail="Subscription required")
+    except HTTPException:
+        raise
     except Exception:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail="Failed to evaluate access control")
-
-    if not allowed:
-        raise HTTPException(status_code=402, detail="Subscription required")
+        raise HTTPException(status_code=500, detail="Failed to evaluate subscription")
 
     # 4) MVP: archivedのみ
     if trip.get("status") != "archived":

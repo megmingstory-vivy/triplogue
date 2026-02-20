@@ -36,25 +36,31 @@ export default function AppHeader({
           {/* Brand + Title */}
           <div className="min-w-0">
             {showBrand ? (
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline gap-1">
                 <Link
                   href="/"
                   className="text-[13px] font-medium text-zinc-500 hover:text-zinc-800"
                 >
                   Triplogue
                 </Link>
-                <span className="mx-2 text-zinc-300 opacity-60 select-none">
-                  ｜
-                </span>
 
+                {title && (
+                  <>
+                    <span className="mx-1 text-zinc-300 opacity-60 select-none">
+                      ｜
+                    </span>
+                    <h1 className="truncate text-[15px] font-semibold text-zinc-900">
+                      {title}
+                    </h1>
+                  </>
+                )}
+              </div>
+            ) : (
+              title && (
                 <h1 className="truncate text-[15px] font-semibold text-zinc-900">
                   {title}
                 </h1>
-              </div>
-            ) : (
-              <h1 className="truncate text-[15px] font-semibold text-zinc-900">
-                {title}
-              </h1>
+              )
             )}
           </div>
         </div>

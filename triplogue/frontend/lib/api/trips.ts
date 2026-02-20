@@ -5,6 +5,7 @@
 // lib/api/trips.ts
 import { getSupabaseClient } from "@/lib/supabase/client";
 
+// 1件の旅の形
 export type TripCard = {
   id: string;
   status: "active" | "archived";
@@ -17,8 +18,14 @@ export type TripCard = {
   is_locked: boolean;
 };
 
+// 一覧API用
 export type TripsListResponse = {
   trips: TripCard[];
+};
+
+// 単体API用
+export type TripResponse = {
+  trip: TripCard;
 };
 
 async function getAccessToken(): Promise<string> {
@@ -56,7 +63,7 @@ export async function getTrips(): Promise<TripsListResponse> {
 //-----------------------//
 //      新しい旅の作成      //
 //-----------------------//
-export async function createTrip(): Promise<{ trip: TripCard }> {
+export async function createTrip(): Promise<TripResponse> {
   const token = await getAccessToken();
 
   const controller = new AbortController();
@@ -102,4 +109,51 @@ export async function getActiveTrip(): Promise<{ trip: TripCard | null }> {
   }
 
   return res.json();
+}
+
+// ------------------------- //
+//   旅を終了（archivedにする）
+// ------------------------- //
+// ・DBの status を archived に更新
+// ・現在のtrip状態を再取得
+// ・生成状態を付加して返す
+// export type ArchiveTripResponse = {
+//   trip: {
+//     id: string;
+//     status: "active" | "archived";
+//     title: string | null;
+//     generated_at?: string | null;
+//     has_generated_text?: boolean;
+//     has_updates_since_generated?: boolean;
+//   };
+// };
+
+export async function archiveTrip(tripId: string): Promise<TripResponse> {
+  if (!tripId || tripId === "undefined") {
+    throw new Error("invalid_trip_id");
+  }
+
+  const token = await getAccessToken();
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+
+  try {
+    const res = await fetch(`/api/trips/${tripId}/archive`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`archiveTrip_failed:${res.status}:${text}`);
+    }
+
+    return res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }

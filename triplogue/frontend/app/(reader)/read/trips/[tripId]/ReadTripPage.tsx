@@ -14,6 +14,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { generateTrip } from "@/lib/api/trips";
 
 //--- このページで必要な情報をひとまとめにした “読み取り用モデル” ---//
 type TripReadModel = {
@@ -70,10 +72,15 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
     [tripId, hasExiflessPhotos, isSubscribed, isOnline, hasText],
   );
 
-  //----- サブスク境界をつくる -----//
+  // APIで生成した文章を画面に反映 2/19追加さいとみ
+  const [generatedText, setGeneratedText] = useState<string>(
+    model.generatedText,
+  );
+
+  //----- サブスク境界をつくる -----generatedText から作るようmodel削除2/19さいとみ//
   const allParagraphs = useMemo(
-    () => splitParagraphs(model.generatedText),
-    [model.generatedText],
+    () => splitParagraphs(generatedText),
+    [generatedText],
   );
 
   // ----- 本文があるか判定 ------//
@@ -148,7 +155,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
     }
   };
 
-  //----- 生成処理 -----//
+  //----- 生成処理 -----2/19APIへ差し替えさいとみ//
   const runGenerate = async () => {
     setGenModalOpen(false);
     setIsGenerating(true);
@@ -156,24 +163,33 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
     const minDuration = new Promise((r) => setTimeout(r, 1000));
 
     try {
-      // TODO: API差し替え
-      const apiCall = new Promise<void>((resolve, reject) => {
-        setTimeout(() => {
-          const ok = true; // 失敗テストしたいとき false
-          if (ok) {
-            resolve();
-          } else {
-            reject(new Error("failed"));
-          }
-        }, 600);
-      });
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error("Supabase client is null");
 
-      await Promise.all([minDuration, apiCall]);
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
 
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Not logged in");
+
+      // API呼び出し（生成＆保存）
+      const apiCall = generateTrip(token, tripId);
+
+      // まず動かしたいから下記避難
+      // await Promise.all([minDuration, apiCall]);
+
+      const [, result] = await Promise.all([minDuration, apiCall]);
+
+      // 生成結果をこのページに反映（ここが肝）
+      setGeneratedText(result.generated_text ?? "");
+
+      // 生成後：先頭へ（今のUXのまま）
       topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
 
-      // 本番ではここで generatedText を setState して表示を切り替える
-    } catch {
+      // 本番の本文表示は「APIから取得したgenerated_textを state に入れる」か
+      // 「ページ再取得」で反映する必要がある（下に書く）
+    } catch (e) {
+      console.error(e);
       // 失敗時：静かに戻す（必要ならToast）
     } finally {
       setIsGenerating(false);

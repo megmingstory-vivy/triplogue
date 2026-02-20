@@ -6,15 +6,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from supabase import create_client
 
-# routers
-# 2/1/8追記: ルーターからSupabaseクライアントを注入する方式に変更
-# ====== ★2/14追記: photos_import を読み込む（importだけならこの位置でOK） ======
-# ストライプ関連
+# routers（Supabaseクライアント注入方式 / Stripe関連含む）
 from app.routers import (
     photos_import,
     pins,
     stripe_webhook,
     subscription,
+    trip_generation,
     trip_pins,
     trips,
 )
@@ -48,6 +46,8 @@ sb = create_client(
 trips.set_supabase_client(sb)
 pins.set_supabase_client(sb)
 trip_pins.set_supabase_client(sb)
+# 2/18追記
+trip_generation.set_supabase_client(sb)
 photos_import.set_supabase_client(sb)
 
 # ルーター登録
@@ -61,6 +61,9 @@ app.include_router(stripe_webhook.router)
 app.include_router(photos_import.router)
 # 2/18追記: subscriptionルーターも追加
 app.include_router(subscription.router)
+
+# 2/18追記さいとみ
+app.include_router(trip_generation.router)
 
 
 @app.get("/health")

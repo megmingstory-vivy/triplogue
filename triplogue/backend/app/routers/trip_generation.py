@@ -1,9 +1,11 @@
+import traceback
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
 from app.dep.auth import get_current_user
+from app.services.trip_service import generate_from_trip_data
 
 router = APIRouter(prefix="/api/trips", tags=["Trips"])
 
@@ -32,6 +34,12 @@ def get_sb() -> Client:
             "Supabase client is not set. Call set_supabase_client(sb) in main.py before include_router."
         )
     return _sb
+
+
+def _current_user_id(user) -> str:
+    # get_current_user が返す型に合わせて調整
+    # よくあるのは user.id / user["id"]
+    return user.id if hasattr(user, "id") else user["id"]
 
 
 # ----------------------------
@@ -134,18 +142,21 @@ def ensure_access_and_maybe_stamp(sb: Client, user_id: str, trip: dict):
     free_count = getattr(count_res, "count", 0) or 0
 
     if free_count < 2:
-        upd = (
+        sb.table("trips").update({"is_free_readable": True}).eq("id", trip["id"]).eq(
+            "user_id", user_id
+        ).execute()
+
+        # 取り直し（確実に dict を得る）
+        refetch = (
             sb.table("trips")
-            .update({"is_free_readable": True})
-            .eq("id", trip["id"])
-            .eq("user_id", user_id)
             .select(
                 "id,user_id,status,title,generated_text,generated_at,last_material_at,is_free_readable"
             )
+            .eq("id", trip["id"])
             .maybe_single()
             .execute()
         )
-        trip2 = getattr(upd, "data", None) or trip
+        trip2 = getattr(refetch, "data", None) or trip
         return True, trip2
 
     # 4) 無料枠もなく、サブスクもない
@@ -218,6 +229,10 @@ def generate_trip(
     current_user=Depends(get_current_user),
     sb: Client = Depends(get_sb),
 ):
+    user_id = (
+        current_user.get("id") if isinstance(current_user, dict) else current_user.id
+    )
+
     # 1) trip取得
     try:
         res = (
@@ -269,29 +284,47 @@ def generate_trip(
         raise HTTPException(status_code=500, detail="Failed to fetch pins")
 
     pins = getattr(pins_res, "data", None) or []
-    generated_text = f"Dummy summary for trip {trip_id} ({len(pins)} pins)"
+    generated_text = generate_from_trip_data(trip, pins)
+    # 下記、上記へ差しかえ2/18さいとみ
+    # generated_text = f"Dummy summary for trip {trip_id} ({len(pins)} pins)"
     generated_at = _now_iso()
 
     # 6) 保存
+    import traceback
+
     try:
-        upd = (
-            sb.table("trips")
-            .update({"generated_text": generated_text, "generated_at": generated_at})
-            .eq("id", trip_id)
-            .eq("user_id", current_user["id"])
-            .select("id,generated_text,generated_at")
-            .maybe_single()
-            .execute()
-        )
+        sb.table("trips").update(
+            {"generated_text": generated_text, "generated_at": generated_at}
+        ).eq("id", trip_id).eq("user_id", user_id).execute()
     except Exception:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to save generated text")
 
-    saved = getattr(upd, "data", None) or {}
     return {
-        "trip_id": saved.get("id") or trip_id,
-        "generated_at": saved.get("generated_at") or generated_at,
-        "generated_text": saved.get("generated_text") or generated_text,
+        "trip_id": trip_id,
+        "generated_at": generated_at,
+        "generated_text": generated_text,
     }
+    # 下記、上記へ差し替え2/18さいとみ
+    # try:
+    #     upd = (
+    #         sb.table("trips")
+    #         .update({"generated_text": generated_text, "generated_at": generated_at})
+    #         .eq("id", trip_id)
+    #         .eq("user_id", current_user["id"])
+    #         .select("id,generated_text,generated_at")
+    #         .maybe_single()
+    #         .execute()
+    #     )
+    # except Exception:
+    #     raise HTTPException(status_code=500, detail="Failed to save generated text")
+
+    # saved = getattr(upd, "data", None) or {}
+    # return {
+    #     "trip_id": saved.get("id") or trip_id,
+    #     "generated_at": saved.get("generated_at") or generated_at,
+    #     "generated_text": saved.get("generated_text") or generated_text,
+    # }
 
 
 # ----------------------------
@@ -305,6 +338,15 @@ def regenerate_trip(
     current_user=Depends(get_current_user),
     sb: Client = Depends(get_sb),
 ):
+    # current_user の型差を吸収して user_id を統一
+    user_id = (
+        current_user.get("id")
+        if isinstance(current_user, dict)
+        else getattr(current_user, "id", None)
+    )
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
     # 1) trip取得
     try:
         res = (
@@ -324,13 +366,18 @@ def regenerate_trip(
         raise HTTPException(status_code=404, detail="Trip not found")
 
     # 2) ownerチェック
-    if trip.get("user_id") != current_user.get("id"):
+    if trip.get("user_id") != user_id:
         raise HTTPException(status_code=403, detail="Forbidden")
 
     # 3) 課金チェック + 無料枠刻印
+    # try:
+    #     allowed, trip = ensure_access_and_maybe_stamp(sb, user_id, trip)
+    # except Exception:
+    #     raise HTTPException(status_code=500, detail="Failed to evaluate access control")
     try:
-        allowed, trip = ensure_access_and_maybe_stamp(sb, current_user["id"], trip)
+        allowed, trip = ensure_access_and_maybe_stamp(sb, user_id, trip)
     except Exception:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail="Failed to evaluate access control")
 
     if not allowed:
@@ -346,17 +393,22 @@ def regenerate_trip(
     try:
         pins_res = (
             sb.table("pins")
-            .select("day_index,time_bucket,one_liner")
+            # 生成側が必要なものだけ + 並び順用カラム
+            .select(
+                "order_index,occurred_at,created_at,day_index,time_bucket,one_liner"
+            )
             .eq("trip_id", trip_id)
-            .order("day_index", desc=False)
-            .order("time_bucket", desc=False)
+            # 仕様: order_index優先 → occurred_at → created_at
+            .order("order_index", desc=False, nullsfirst=False)
+            .order("occurred_at", desc=False, nullsfirst=False)
+            .order("created_at", desc=False, nullsfirst=False)
             .execute()
         )
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to fetch pins")
 
     pins = getattr(pins_res, "data", None) or []
-    generated_text = f"Dummy summary for trip {trip_id} ({len(pins)} pins)"
+    generated_text = generate_from_trip_data(trip, pins)
     generated_at = _now_iso()
 
     # 6) 保存
@@ -365,17 +417,24 @@ def regenerate_trip(
             sb.table("trips")
             .update({"generated_text": generated_text, "generated_at": generated_at})
             .eq("id", trip_id)
-            .eq("user_id", current_user["id"])
-            .select("id,generated_text,generated_at")
-            .maybe_single()
             .execute()
         )
+
+        if not upd.data:
+            raise HTTPException(status_code=500, detail="Update failed")
+
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to save generated text")
 
-    saved = getattr(upd, "data", None) or {}
     return {
-        "trip_id": saved.get("id") or trip_id,
-        "generated_at": saved.get("generated_at") or generated_at,
-        "generated_text": saved.get("generated_text") or generated_text,
+        "trip_id": trip_id,
+        "generated_at": generated_at,
+        "generated_text": generated_text,
     }
+    # 下記、上記へ差し替え2/18さいとみ(saved =は削除)
+    # saved = getattr(upd, "data", None) or {}
+    # return {
+    #     "trip_id": saved.get("id") or trip_id,
+    #     "generated_at": saved.get("generated_at") or generated_at,
+    #     "generated_text": saved.get("generated_text") or generated_text,
+    # }

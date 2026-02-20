@@ -14,7 +14,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import { ArrowLeft, RefreshCcw } from "lucide-react";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { generateTrip } from "@/lib/api/trips";
 
 //--- このページで必要な情報をひとまとめにした “読み取り用モデル” ---//
@@ -163,34 +162,18 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
     const minDuration = new Promise((r) => setTimeout(r, 1000));
 
     try {
-      const supabase = getSupabaseClient();
-      if (!supabase) throw new Error("Supabase client is null");
-
-      const { data, error } = await supabase.auth.getSession();
-      if (error) throw error;
-
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Not logged in");
-
       // API呼び出し（生成＆保存）
-      const apiCall = generateTrip(token, tripId);
-
-      // まず動かしたいから下記避難
-      // await Promise.all([minDuration, apiCall]);
+      const apiCall = generateTrip(tripId);
 
       const [, result] = await Promise.all([minDuration, apiCall]);
 
-      // 生成結果をこのページに反映（ここが肝）
+      // 生成結果をこのページに反映
       setGeneratedText(result.generated_text ?? "");
 
-      // 生成後：先頭へ（今のUXのまま）
+      // 生成後：先頭へ
       topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
-
-      // 本番の本文表示は「APIから取得したgenerated_textを state に入れる」か
-      // 「ページ再取得」で反映する必要がある（下に書く）
     } catch (e) {
       console.error(e);
-      // 失敗時：静かに戻す（必要ならToast）
     } finally {
       setIsGenerating(false);
     }

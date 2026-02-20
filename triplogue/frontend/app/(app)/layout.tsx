@@ -13,7 +13,7 @@ function getTitle(pathname: string) {
   if (/^\/trips\/[^/]+\/edit$/.test(pathname)) return "編集";
   if (/^\/trips\/[^/]+$/.test(pathname)) return "旅詳細";
   if (pathname === "/plans") return "プラン";
-  return "Triplogue";
+  return "";
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

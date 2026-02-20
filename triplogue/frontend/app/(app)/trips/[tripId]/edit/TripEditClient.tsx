@@ -10,10 +10,15 @@
 
 import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useEffect, useState, useMemo } from "react";
-
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+
+import { archiveTrip } from "@/lib/api/trips";
+
 import MapPanel from "./_components/MapPanel";
+import ArchiveTripModal from "./_components/ArchiveTripModal";
+
+import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -43,43 +48,20 @@ export default function TripEditClient({
   const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
   const [pins, setPins] = useState<Pin[]>([]); // ダミーデータ削除して初期値を [] にする
 
-  // ダミーのデータ 上記のuseStateへ変更2/17さいとみ
-  // const [pins, setPins] = useState<
-  //   {
-  //     id: string;
-  //     location_name: string | null;
-  //     one_liner: string | null;
-  //     photo_url: string | null;
-  //     lat: number;
-  //     lng: number;
-  //   }[]
-  // >([
-  //   {
-  //     id: "1",
-  //     location_name: "海の見えるベンチ",
-  //     one_liner: "風が強かった",
-  //     photo_url: null,
-  //     lat: 35.681236,
-  //     lng: 139.767125,
-  //   },
-  //   {
-  //     id: "2",
-  //     location_name: null,
-  //     one_liner: null,
-  //     photo_url:
-  //       "https://images.unsplash.com/photo-1510711547938-04fb9010e471?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-  //     lat: 35.6895,
-  //     lng: 139.6917,
-  //   },
-  //   {
-  //     id: "3",
-  //     location_name: "宿の部屋",
-  //     one_liner: "静かな夜",
-  //     photo_url: null,
-  //     lat: 35.6762,
-  //     lng: 139.6503,
-  //   },
-  // ]);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+
+  const runArchive = async () => {
+    if (archiving) return;
+    setArchiving(true);
+    try {
+      await archiveTrip(_tripId);
+      // ここは仕様次第：TOPへ戻す or /trips に戻す
+      router.push("/trips");
+    } finally {
+      setArchiving(false);
+    }
+  };
 
   // useEffect で GET して setPins(rows)
   useEffect(() => {
@@ -368,7 +350,7 @@ export default function TripEditClient({
       </div>
 
       {/*----- Pins list ここから -----*/}
-      <section className="mt-6">
+      <section className="mt-8">
         <div className="mb-2 flex items-end justify-between">
           <h2 className="text-[13px] font-medium text-zinc-800">ピン一覧</h2>
         </div>
@@ -401,7 +383,7 @@ export default function TripEditClient({
                 >
                   <div className="mb-2 text-[12px] text-zinc-500">Day1 昼</div>
 
-                  <div className="flex h-[160px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
+                  <div className="flex h-[200px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
                     PHOTO #{pin.id}
                   </div>
 
@@ -424,6 +406,27 @@ export default function TripEditClient({
         </div>
       </section>
 
+      {/* --------- 旅を終える --------*/}
+      <div className="mt-16 border-t border-zinc-200 pt-6 text-center">
+        <div className="text-[12px] text-zinc-500">
+          この旅をここで区切りますか？
+        </div>
+
+        <Button
+          variant="ghost"
+          className="font-semibold text-zinc-600 hover:text-zinc-700 hover:underline"
+          onClick={() => setArchiveOpen(true)}
+        >
+          旅を終える
+        </Button>
+      </div>
+
+      <ArchiveTripModal
+        open={archiveOpen}
+        disabled={archiving}
+        onClose={() => setArchiveOpen(false)}
+        onConfirm={runArchive}
+      />
       {/*------- モーダルここから -------*/}
       {modalPinId && (
         <div className="fixed inset-0 z-50 ">

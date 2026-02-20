@@ -42,6 +42,7 @@ def _current_user_id(user) -> str:
     return user.id if hasattr(user, "id") else user["id"]
 
 
+#
 # ----------------------------
 # Utils
 # ----------------------------

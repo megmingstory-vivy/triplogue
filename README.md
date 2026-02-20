@@ -137,4 +137,4 @@ chore/add-ruff
 
 例：
 
-/trips/abc?sub=1&exifless=1
+http://localhost:3000/read/trips/[tripId]?sub=1

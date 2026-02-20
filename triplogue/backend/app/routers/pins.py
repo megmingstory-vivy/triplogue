@@ -307,3 +307,53 @@ def move_pin(
         _reindex_range(sb, pins, start, end)
 
     return {"status": "ok", "moved": True, "delta": delta}
+
+
+# =========================================
+# DELETE /api/pins/{pin_id}
+# =========================================
+@router.delete("/{pin_id}")
+def delete_pin(pin_id: str, user=Depends(get_current_user)):
+    sb = _require_sb()
+    user_id = _current_user_id(user)
+
+    # ① pin取得
+    pin_res = sb.table("pins").select("id, trip_id").eq("id", pin_id).limit(1).execute()
+    pin = (pin_res.data or [None])[0]
+    if not pin:
+        raise HTTPException(status_code=404, detail="Pin not found")
+
+    trip_id = pin["trip_id"]
+
+    # ② 所有確認（tripのuser_idと一致するか）
+    trip_res = (
+        sb.table("trips")
+        .select("id")
+        .eq("id", trip_id)
+        .eq("user_id", user_id)
+        .limit(1)
+        .execute()
+    )
+    if not trip_res.data:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    # ③ 同一tripの操作はロックして、並び順を壊さない
+    lock = _trip_lock(trip_id)
+
+    with lock:
+        # 念のため事前に正規化（order_indexが壊れてても直してから消す）
+        pins = _normalize_order_index_for_trip(sb, trip_id)
+
+        # ④ 削除
+        del_res = sb.table("pins").delete().eq("id", pin_id).execute()
+        deleted = del_res.data or []
+        if not deleted:
+            # 競合などで消えていた場合
+            raise HTTPException(status_code=404, detail="Pin not found")
+
+        # ⑤ 残りを詰め直し（0..n-1 にする）
+        pins = [p for p in pins if p["id"] != pin_id]
+        if pins:
+            _reindex_range(sb, pins, 0, len(pins) - 1)
+
+    return {"status": "ok", "deleted": True, "pin_id": pin_id}

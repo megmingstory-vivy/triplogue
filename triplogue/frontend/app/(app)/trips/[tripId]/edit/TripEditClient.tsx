@@ -93,13 +93,12 @@ export default function TripEditClient({
       const token = data.session?.access_token;
       if (!token) return;
 
-      const res = await fetch(
-        `http://127.0.0.1:8000/api/trips/${_tripId}/pins`,
-        {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+      // localhost運用に変更
+      const res = await fetch(`/api/trips/${_tripId}/pins`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
 
       if (!res.ok) {
         console.error("GET pins failed");
@@ -127,19 +126,15 @@ export default function TripEditClient({
     const token = data.session?.access_token;
     if (!token) throw new Error("No access_token (ログインしてない)");
 
-    // 2/17ayaka追記（API_BASE を env から取る）
-    const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
-    if (!API_BASE) throw new Error("API base URL not set");
-
-    // 2/17ayaka変更
-    const res = await fetch(`${API_BASE}/api/trips/${tripId}/pins`, {
+    // 2/17ayaka追記（API_BASE env をやめる）
+    const res = await fetch(`/api/trips/${tripId}/pins`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
-        one_liner: "Pinned", // 空だと422になる可能性あるので安全策
+        one_liner: "Pinned",
         location_name: null,
         lat,
         lng,
@@ -288,9 +283,10 @@ export default function TripEditClient({
       return;
     }
 
-    console.log("PATCH url", `http://127.0.0.1:8000/api/pins/${pinId}`, patch);
+    // localhost運用に変更
+    console.log("PATCH url", `/api/pins/${pinId}`, patch);
 
-    const res = await fetch(`http://127.0.0.1:8000/api/pins/${pinId}`, {
+    const res = await fetch(`/api/pins/${pinId}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",

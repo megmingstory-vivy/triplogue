@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { fetchTrips } from "@/lib/api/trips";
+import { getTrips } from "@/lib/api/trips";
 
 import PageContainer from "@/components/layout/PageContainer";
 import TripListCard from "@/components/trips/TripListCard";
@@ -41,24 +41,46 @@ export default function TripsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     (async () => {
-      const sb = getSupabaseClient();
-      if (!sb) return;
-
-      const { data } = await sb.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) return;
-
       try {
-        const rows = await fetchTrips(token);
-        setTrips(Array.isArray(rows) ? rows : []);
+        const { trips: cards } = await getTrips();
+
+        const mapped: Trip[] = (cards ?? []).map((c) => ({
+          id: c.id,
+          title: c.title ?? null,
+          status: c.status,
+          has_generated_text: c.has_generated_text,
+
+          // 今は generated_at を暫定的に表示用へ
+          started_at: c.generated_at ?? null,
+
+          // まだAPIで返していないなら null
+          thumbnail_url: null,
+
+          // バックエンドの has_updates_since_generated をUI用に
+          needs_update: c.has_updates_since_generated,
+        }));
+
+        if (!cancelled) {
+          setTrips(mapped);
+        }
       } catch (e) {
         console.error(e);
-        setTrips([]);
+        if (!cancelled) {
+          setTrips([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

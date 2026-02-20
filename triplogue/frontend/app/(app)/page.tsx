@@ -80,19 +80,12 @@ export default function HomePage() {
 
     (async () => {
       try {
-        const sb = getSupabaseClient();
-        if (!sb) return;
-
-        const { data } = await sb.auth.getSession();
-        const token = data.session?.access_token;
-        if (!token) return;
-
-        const res: GetActiveTripResponse = await getActiveTrip(token);
+        const res = await getActiveTrip(); // token不要
         if (!cancelled) setCurrentTrip(res.trip);
       } catch (e) {
         console.error(e);
       } finally {
-        if (!cancelled) setBooting(false); // ←ここで初回ロード完了
+        if (!cancelled) setBooting(false); // 初回ロード完了
       }
     })();
 
@@ -106,28 +99,15 @@ export default function HomePage() {
   const onStartTrip = async () => {
     if (isCreating) return;
 
-    const sb = getSupabaseClient();
-    if (!sb) {
-      showToast("認証情報が見つかりません");
-      return;
-    }
-
-    const { data } = await sb.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) {
-      showToast("ログインが必要です");
-      return;
-    }
-
     setIsCreating(true);
     try {
-      const res: CreateTripResponse = await createTrip(token);
+      const res: CreateTripResponse = await createTrip(); // token不要
       setCurrentTrip(res.trip);
-
       showToast("旅を開始しました");
     } catch (e) {
-      console.error(e);
-      showToast("旅の作成に失敗しました");
+      if (String(e).includes("missing_access_token"))
+        showToast("ログインが必要です");
+      else showToast("旅の作成に失敗しました");
     } finally {
       setIsCreating(false);
     }

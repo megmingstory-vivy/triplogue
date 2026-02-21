@@ -1,9 +1,8 @@
 // app/(app)/trips/page.tsx など（あなたの構成に合わせて）
 "use client";
 
-import { useEffect, useState } from "react";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { getTrips } from "@/lib/api/trips";
+import { useEffect, useState } from "react";
 
 import PageContainer from "@/components/layout/PageContainer";
 import TripListCard from "@/components/trips/TripListCard";

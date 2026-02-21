@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { MapPin } from "lucide-react";
 import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
+import { MapPin } from "lucide-react";
+import { useEffect, useState } from "react";
 
 type Props = {
   open: boolean;

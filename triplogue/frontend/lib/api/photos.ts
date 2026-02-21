@@ -6,8 +6,8 @@
 // 3.作られたpin情報を受け取る
 // Storageアップロードはここではやっていない。“ピン生成係への依頼窓口”
 
-import { getSupabaseClient } from "@/lib/supabase/client";
 import type { UploadedPhoto } from "@/lib/photo/uploadToStorage";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 type ImportResponse = {
   created_pin_ids: string[]; // 何個成功したか
@@ -24,6 +24,7 @@ type ImportResponse = {
 export async function importPhotosToPins(
   tripId: string,
   photos: UploadedPhoto[],
+  oneLiner?: string,
 ) {
   // Supabase clientを取得
   const supabase = getSupabaseClient();
@@ -43,9 +44,10 @@ export async function importPhotosToPins(
     },
     body: JSON.stringify({
       photos: photos.map((p) => ({
-        storage_path: p.storage_path, // Supabase Storageの内部パス
-        public_url: p.public_url, // 表示用URL
+        storage_path: p.storage_path,
+        public_url: p.public_url,
       })),
+      one_liner: oneLiner ?? null, // ← 追加
     }),
   });
 

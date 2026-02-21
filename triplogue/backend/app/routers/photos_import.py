@@ -92,6 +92,7 @@ class PhotoImportItem(BaseModel):
 
 class PhotosImportRequest(BaseModel):
     photos: List[PhotoImportItem]
+    one_liner: Optional[str] = None
 
 
 class FailedItem(BaseModel):
@@ -295,6 +296,7 @@ async def import_photos(
             payload = {
                 "trip_id": trip_id,
                 "photo_url": p.public_url,
+                "one_liner": body.one_liner,
                 "occurred_at": occurred_iso,
                 "lat": lat,
                 "lng": lng,

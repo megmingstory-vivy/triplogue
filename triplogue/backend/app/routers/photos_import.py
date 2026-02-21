@@ -92,6 +92,9 @@ class PhotoImportItem(BaseModel):
 
 class PhotosImportRequest(BaseModel):
     photos: List[PhotoImportItem]
+    one_liner: Optional[str] = None
+    fallback_lat: Optional[float] = None  # 追加(写真にEXIFない場合、現在地を取得)
+    fallback_lng: Optional[float] = None  # 追加
 
 
 class FailedItem(BaseModel):
@@ -281,6 +284,10 @@ async def import_photos(
 
             occurred_at = _parse_datetime_original(exif)
             lat, lng = _parse_gps(exif)
+            # EXIF GPSがないときだけ fallback を使う
+            if lat is None and lng is None:
+                lat = body.fallback_lat
+                lng = body.fallback_lng
 
             # 3) day_index / time_bucket
             day_index = None
@@ -292,9 +299,12 @@ async def import_photos(
                 occurred_iso = occurred_at.isoformat()
 
             # 4) insert pin
+            one_liner = (body.one_liner or "").strip() or None
+
             payload = {
                 "trip_id": trip_id,
                 "photo_url": p.public_url,
+                "one_liner": one_liner,
                 "occurred_at": occurred_iso,
                 "lat": lat,
                 "lng": lng,

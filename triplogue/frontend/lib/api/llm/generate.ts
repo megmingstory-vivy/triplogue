@@ -1,4 +1,7 @@
+// lib/api/llm/generate.ts
+
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { ApiError } from "./errors";
 
 export type GenerateTripResponse = {
   trip_id: string;
@@ -26,12 +29,13 @@ export async function generateTrip(
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
     },
   });
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`generateTrip failed: ${res.status} ${text}`);
+    throw new ApiError(res.status, text, `generateTrip failed: ${res.status}`);
   }
 
   return res.json();

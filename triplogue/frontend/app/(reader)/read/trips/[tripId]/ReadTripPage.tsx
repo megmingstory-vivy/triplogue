@@ -1,3 +1,5 @@
+// frontend/app/(reader)/read/trips/[tripId]/ReadTripPage.tsx
+
 //--- このページでやっていること ---//
 // 1. tripId を受け取る
 // 2. 仮の model（あとでAPI）から generatedText を段落に分割
@@ -9,22 +11,12 @@
 
 "use client";
 
-import { useSearchParams } from "next/navigation"; // test用
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import GenerateConfirmModal from "@/components/trips/GenerateConfirmModal";
 import Button from "@/components/ui/button";
-import { ArrowLeft, RefreshCcw } from "lucide-react";
 import { generateTrip, readTrip, regenerateTrip } from "@/lib/api/llm";
-
-//--- このページで必要な情報をひとまとめにした “読み取り用モデル” ---//
-type TripReadModel = {
-  tripId: string;
-  generatedText: string; // 仮文章
-  hasExiflessPhotos: boolean;
-  isSubscribed: boolean; // サブスク判定（仮）
-  isOnline: boolean; // オフライン判定（仮）
-  introLine: string; // 段落0（冒頭1行）
-};
+import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { useRouter } from "next/navigation"; // test用
+import { useEffect, useMemo, useRef, useState } from "react";
 
 //--- EXIFなし注記 ---//
 const EXIFLESS_NOTE =
@@ -40,71 +32,56 @@ function splitParagraphs(text: string) {
 // あとでAPIに置き換えるための土台
 // useMemo: tripId が変わったときだけ別の旅になる
 export default function ReadTripPage({ tripId }: { tripId: string }) {
-  const router = useRouter();
+  //-----------------------//
+  //.       state          //
+  //-----------------------//
+  //----- refs ------//
   const topRef = useRef<HTMLDivElement | null>(null);
+  const confirmAnchorRef = useRef<HTMLDivElement | null>(null);
 
-  //--- test用 ---//
-  const searchParams = useSearchParams();
+  //----- trip data (API由来) -----//
+  const [title, setTitle] = useState<string | null>(null); // introLineの代わり
+  const [status, setStatus] = useState<"active" | "archived" | null>(null);
+  const [generatedText, setGeneratedText] = useState("");
+  const [hasUpdates, setHasUpdates] = useState(false);
+  const [hasExiflessPhotos, setHasExiflessPhotos] = useState(false);
 
-  const isSubscribed = searchParams.get("sub") === "1"; // サブスク加入・未加入
-  const isOnline = searchParams.get("online") !== "0"; // オフライン
-  const hasExiflessPhotos = searchParams.get("exifless") === "1"; // EXIFなし写真あり
-  const hasText = searchParams.get("text") !== "0"; // test用: text=0 なら文章なし
-
-  // ---- 仮データ（あとでAPIに差し替える）----
-  const model: TripReadModel = useMemo(
-    () => ({
-      tripId,
-      generatedText: hasText
-        ? [
-            "朝、駅のホームで風が少し強かった。",
-            "昼は海沿いを歩いた。遠くで犬の鳴き声がした。",
-            "夕方、店先の光が増えてきて、足が自然に止まった。",
-            "夜、帰り道の途中で同じ看板を二度見た。",
-          ].join("\n\n")
-        : "",
-      hasExiflessPhotos,
-      isSubscribed,
-      isOnline,
-      introLine: "10月、鎌倉周辺の旅",
-    }),
-    [tripId, hasExiflessPhotos, isSubscribed, isOnline, hasText],
-  );
-
-  // APIで生成した文章を画面に反映 2/19追加さいとみ
-  const [generatedText, setGeneratedText] = useState<string>(
-    model.generatedText,
-  );
+  //----- environment / access (仮) -----//
+  const [isOnline, setIsOnline] = useState(true); // 既存の判定ロジックがあればそれを使う
   const [localSubscribed, setLocalSubscribed] = useState(false);
+  const effectiveSubscribed = localSubscribed;
 
-  const effectiveSubscribed = model.isSubscribed || localSubscribed;
+  // ----- ui flow -----//
+  const [booting, setBooting] = useState(true);
 
-  //----- サブスク境界をつくる -----generatedText から作るようmodel削除2/19さいとみ//
+  // update flow（更新する）
+  const [confirmOpen, setConfirmOpen] = useState(false); // confirmOpen = 確認UIを出すか
+  const [isUpdating, setIsUpdating] = useState(false); // isUpdating = 更新中か（連打防止・本文操作禁止）
+
+  // generate flow(まとめる)
+  const [genModalOpen, setGenModalOpen] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  //--------------------------------//
+  //  derived: 派生値（useMemo/判定）  //
+  //--------------------------------//
+  //----- サブスク境界をつくる -----//
   const allParagraphs = useMemo(
     () => splitParagraphs(generatedText),
     [generatedText],
   );
-
-  // ----- 本文があるか判定 ------//
+  //----- 本文があるか判定 -----//
   const hasGeneratedText = allParagraphs.length > 0;
 
-  // ------ 更新フロー状態 ------//
-  const [confirmOpen, setConfirmOpen] = useState(false); // confirmOpen = 確認UIを出すか
-  const [isUpdating, setIsUpdating] = useState(false); // isUpdating = 更新中か（連打防止・本文操作禁止）
+  //--- オフラインでは更新を抑制（仕様：非表示 or 非活性） ---//
+  const canUpdate = isOnline && !isUpdating; //オンラインで更新中じゃないときだけ押せる
 
-  // ----- まとめる（生成）フロー状態 -----//
-  const [genModalOpen, setGenModalOpen] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const canGenerate = model.isOnline && !isGenerating;
-
-  // オフラインでは更新を抑制（仕様：非表示 or 非活性）
-  const canUpdate = model.isOnline && !isUpdating; //オンラインで更新中じゃないときだけ押せる
+  const router = useRouter();
 
   // “更新する” 押した直後の位置にインライン確認を出すための目印
   // - 「更新する」を押したら確認が出る
   // - でも確認が画面外だと迷子になる
   // - だから 確認が開いた瞬間に、その付近へスクロールする
-  const confirmAnchorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (confirmOpen) {
@@ -112,14 +89,55 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
     }
   }, [confirmOpen]);
 
-  //--- 「更新する」を押した時 ---//
-  //   オフラインなら何もしない。オンラインなら確認を開く。
+  //--- statusが確定するまでのpagebootとarchive判定 ---//
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      if (!tripId || tripId === "undefined") {
+        setBooting(false);
+        return;
+      }
+
+      try {
+        const r = await readTrip(tripId);
+        if (cancelled) return;
+
+        setGeneratedText(r.text ?? "");
+        setTitle(r.title ?? null);
+        setStatus((r.status as any) ?? null);
+        setHasUpdates(Boolean(r.has_updates_since_generated));
+        // TODO: readTrip のレスポンスに has_exifless_photos を追加したらここで反映する
+      } catch (e) {
+        console.error(e);
+      } finally {
+        if (!cancelled) setBooting(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tripId]);
+
+  //------------------------//
+  //        handler         //
+  //------------------------//
+  //--- ナビ（onGoEdit） ---//
+  // tripIdがない場合のガード関数
+  const onGoEdit = () => {
+    if (!tripId || tripId === "undefined") return;
+    router.push(`/trips/${tripId}/edit`);
+  };
+
+  //--- 更新 UI（onClickUpdate）---//
+  //「更新する」を押した時 オフラインなら何もしない。オンラインなら確認を開く。
   const onClickUpdate = () => {
-    if (!model.isOnline) return;
+    if (!isOnline) return;
     setConfirmOpen(true);
   };
 
-  //--- 実際の更新処理 runUpdate ---//
+  //--- 実際の更新処理（runUpdate）---//
   const runUpdate = async () => {
     if (!tripId || tripId === "undefined") return;
 
@@ -144,14 +162,25 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
       // 成功時：先頭へ
       topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+
+      // regenerate が 402 ならプランへ
+      // lib/api/llm がエラーをどう投げてるか次第
+      const msg = String(e?.message ?? "");
+      if (msg.includes("402") || msg.toLowerCase().includes("subscription")) {
+        router.push("/plans");
+        return;
+      }
     } finally {
       setIsUpdating(false);
     }
   };
 
-  //----- 生成処理 -----2/19APIへ差し替えさいとみ//
+  //--- 生成（runGenerate）---//
+  // ・無料枠消費済み → 402
+  // ・regenerate
+  // ・自動で /plans へ
   const runGenerate = async () => {
     if (!tripId || tripId === "undefined") return;
 
@@ -168,78 +197,33 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
       // 生成結果をこのページに反映
       setGeneratedText(result.generated_text ?? "");
+      // 生成後に read して title/status/hasUpdates を揃える
+      try {
+        const latest = await readTrip(tripId);
+        setTitle(latest.title ?? null);
+        setStatus(latest.status ?? null);
+        setHasUpdates(!!latest.has_updates_since_generated);
+      } catch (e) {
+        console.error("readTrip after generate failed", e);
+      }
 
       // 生成後：先頭へ
       topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.status === 402) {
+        router.push("/plans");
+        return;
+      }
       console.error(e);
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // tripIdがない場合のガード関数
-  const onGoEdit = () => {
-    if (!tripId || tripId === "undefined") return;
-    router.push(`/trips/${tripId}/edit`);
-  };
-
-  function GenerateConfirmModal({
-    open,
-    disabled,
-    onClose,
-    onConfirm,
-  }: {
-    open: boolean;
-    disabled: boolean;
-    onClose: () => void;
-    onConfirm: () => void;
-  }) {
-    if (!open) return null;
-
-    //----- モーダル GenerateConfirmModal -----//
-    return (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-5"
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
-          <div className="text-[15px] font-semibold text-zinc-900">
-            旅をまとめますか？
-          </div>
-
-          <div className="mt-3 text-[13px] leading-6 text-zinc-600">
-            写真と記録から、旅を文章にまとめます。
-            <br />
-            <span className="text-zinc-500">
-              内容はあとで何度でも更新できます。
-            </span>
-          </div>
-
-          <div className="mt-6 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full px-3 py-1.5 text-[13px] text-zinc-600 hover:bg-zinc-50 active:bg-zinc-100"
-            >
-              戻る
-            </button>
-
-            <button
-              type="button"
-              onClick={onConfirm}
-              disabled={disabled}
-              className="rounded-full border border-zinc-300 px-3 py-1.5 text-[13px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              まとめる
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+  //--- statusが確定するまでUIを出さない ---//
+  if (booting || status === null) {
+    return <PageBoot />;
   }
-
   return (
     <div className="min-h-dvh bg-white text-zinc-900">
       <div ref={topRef} />
@@ -270,15 +254,18 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
           ].join(" ")}
         >
           {/* 冒頭0行目 */}
-          {effectiveSubscribed && hasGeneratedText && (
+          {/* {effectiveSubscribed && hasGeneratedText && (
             <p className="mt-12 mb-[1.3em] text-[15px] leading-[1.8] text-zinc-500">
               {model.introLine}
             </p>
+          )} */}
+          {hasGeneratedText && title && (
+            <p className="mt-12 mb-[1.3em] text-[15px] leading-[1.8] text-zinc-500">
+              {title}
+            </p>
           )}
-
           {/* 本文 */}
-          {effectiveSubscribed &&
-            hasGeneratedText &&
+          {hasGeneratedText &&
             allParagraphs.map((p, idx) => (
               <p
                 key={idx}
@@ -290,38 +277,50 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
                 {p}
               </p>
             ))}
-
           {/* 文章化待ちゲート（加入済みだが文章がない場合） */}
-          {effectiveSubscribed && !hasGeneratedText && (
+          {/* ・active旅では「まとめる」は出さない */}
+          {/* ・archivedになった旅だけ生成できる */}
+          {!hasGeneratedText && (
             <div className="my-10 py-10 text-center">
               <div className="text-[14px] leading-6 text-zinc-700">
                 この旅は、まだ文章になっていません。
                 <br />
                 <span className="text-zinc-500">
-                  写真と記録から、文章をつくります。
+                  {status === "archived"
+                    ? "写真と記録から文章をつくります。"
+                    : "旅を終えると、文章にまとめられます。"}
                 </span>
               </div>
 
-              {model.isOnline ? (
+              {status === "archived" ? (
+                isOnline ? (
+                  <button
+                    type="button"
+                    disabled={!canUpdate}
+                    onClick={() => setGenModalOpen(true)}
+                    className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    まとめる
+                  </button>
+                ) : (
+                  <div className="mt-5 text-[13px] text-zinc-400">
+                    （オフライン中はまとめられません）
+                  </div>
+                )
+              ) : (
                 <button
                   type="button"
-                  disabled={!canGenerate}
-                  onClick={() => setGenModalOpen(true)}
-                  className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={onGoEdit}
+                  className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100"
                 >
-                  まとめる
+                  旅を終える（編集へ）
                 </button>
-              ) : (
-                <div className="mt-5 text-[13px] text-zinc-400">
-                  （オフライン中はまとめられません）
-                </div>
               )}
             </div>
           )}
-
           {/*--- 未加入の境界 ---*/}
           {/* 未加入 かつ まだ隠れてる段落があるという条件 */}
-          {!effectiveSubscribed && (
+          {/* {!effectiveSubscribed && (
             <div className="my-10 border-zinc-200 py-10 text-center">
               <div className="text-[14px] leading-6 text-zinc-700">
                 この先は、旅を文章として
@@ -351,26 +350,22 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
                 読む
               </button>
             </div>
-          )}
-
+          )} */}
           {/* EXIFなし注記（本文の最後の段落のあと／更新するの前） */}
-          {effectiveSubscribed &&
-            hasGeneratedText &&
-            model.hasExiflessPhotos && (
-              <div className="mt-14 text-[13px] leading-6 text-zinc-500">
-                {EXIFLESS_NOTE}
-              </div>
-            )}
-
+          {hasGeneratedText && hasExiflessPhotos && (
+            <div className="mt-14 text-[13px] leading-6 text-zinc-500">
+              {EXIFLESS_NOTE}
+            </div>
+          )}
           {/* “更新する” の位置（アンカー） */}
-          {effectiveSubscribed && hasGeneratedText && (
+          {hasGeneratedText && hasUpdates && (
             <>
               <div
                 ref={confirmAnchorRef}
                 className="mt-20
                text-center"
               >
-                {model.isOnline ? (
+                {isOnline ? (
                   <button
                     type="button"
                     onClick={onClickUpdate}
@@ -437,10 +432,34 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       {/* モーダル */}
       <GenerateConfirmModal
         open={genModalOpen}
-        disabled={!canGenerate}
+        disabled={!canUpdate}
         onClose={() => setGenModalOpen(false)}
         onConfirm={runGenerate}
       />
+    </div>
+  );
+}
+
+//----- PageBoot -----//
+function PageBoot() {
+  return (
+    <div className="min-h-dvh bg-white text-zinc-900">
+      {/* header placeholder */}
+      <div className="h-12 border-b border-zinc-200/60" />
+
+      <main className="mx-auto max-w-[640px] px-5 pt-6 sm:px-6">
+        <div className="animate-pulse space-y-5">
+          {/* title */}
+          <div className="h-6 w-2/3 rounded bg-zinc-200 mb-12" />
+
+          {/* paragraphs */}
+          <div className="h-4 w-3/4 rounded bg-zinc-200" />
+          <div className="h-4 w-full rounded bg-zinc-200" />
+          <div className="h-4 w-5/6 rounded bg-zinc-200" />
+          <div className="h-4 w-2/3 rounded bg-zinc-200" />
+          <div className="h-4 w-4/5 rounded bg-zinc-200" />
+        </div>
+      </main>
     </div>
   );
 }

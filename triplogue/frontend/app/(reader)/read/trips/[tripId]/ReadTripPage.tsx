@@ -18,6 +18,30 @@ import { ArrowLeft, RefreshCcw } from "lucide-react";
 import { useRouter } from "next/navigation"; // test用
 import { useEffect, useMemo, useRef, useState } from "react";
 
+// as any を型ガードに置き換え
+type TripStatus = "active" | "archived";
+
+function coerceTripStatus(v: unknown): TripStatus | null {
+  return v === "active" || v === "archived" ? v : null;
+}
+
+function getErrorMessage(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (typeof e === "object" && e !== null && "message" in e) {
+    const m = (e as { message?: unknown }).message;
+    return typeof m === "string" ? m : String(m);
+  }
+  return String(e);
+}
+
+function getErrorStatus(e: unknown): number | undefined {
+  if (typeof e === "object" && e !== null && "status" in e) {
+    const s = (e as { status?: unknown }).status;
+    return typeof s === "number" ? s : undefined;
+  }
+  return undefined;
+}
+
 //--- EXIFなし注記 ---//
 const EXIFLESS_NOTE =
   "日時や場所を特定できない写真も、この旅の記録に含まれている。";
@@ -44,11 +68,11 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
   const [status, setStatus] = useState<"active" | "archived" | null>(null);
   const [generatedText, setGeneratedText] = useState("");
   const [hasUpdates, setHasUpdates] = useState(false);
-  const [hasExiflessPhotos, setHasExiflessPhotos] = useState(false);
+  const [hasExiflessPhotos] = useState(false);
 
   //----- environment / access (仮) -----//
-  const [isOnline, setIsOnline] = useState(true); // 既存の判定ロジックがあればそれを使う
-  const [localSubscribed, setLocalSubscribed] = useState(false);
+  const [isOnline] = useState(true);
+  const [localSubscribed] = useState(false);
   const effectiveSubscribed = localSubscribed;
 
   // ----- ui flow -----//
@@ -60,7 +84,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
   // generate flow(まとめる)
   const [genModalOpen, setGenModalOpen] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [, setIsGenerating] = useState(false);
 
   //--------------------------------//
   //  derived: 派生値（useMemo/判定）  //
@@ -105,7 +129,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
         setGeneratedText(r.text ?? "");
         setTitle(r.title ?? null);
-        setStatus((r.status as any) ?? null);
+        setStatus(coerceTripStatus(r.status));
         setHasUpdates(Boolean(r.has_updates_since_generated));
         // TODO: readTrip のレスポンスに has_exifless_photos を追加したらここで反映する
       } catch (e) {
@@ -145,30 +169,29 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
     setConfirmOpen(false);
     setIsUpdating(true);
 
-    // 仕様：最低1秒は更新中に見せる UIが瞬間で終わると「押せた？失敗？」になるため。
+    // 仕様：最低1秒は更新中に見せる（瞬間で終わると「押せた？」になるため）
     const minDuration = new Promise((r) => setTimeout(r, 1000));
 
-    //--- 「最低1秒」+「API完了」両方が終わったら次へ ---//
     try {
       // regenerate API
       const apiCall = regenerateTrip(tripId);
-
       const [, result] = await Promise.all([minDuration, apiCall]);
 
       // mixed keys 吸収
       const newText = (result.generated_text ?? result.text ?? "").toString();
-
       setGeneratedText(newText);
 
       // 成功時：先頭へ
       topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(e);
-
-      // regenerate が 402 ならプランへ
-      // lib/api/llm がエラーをどう投げてるか次第
-      const msg = String(e?.message ?? "");
-      if (msg.includes("402") || msg.toLowerCase().includes("subscription")) {
+      const msg = getErrorMessage(e);
+      const status = getErrorStatus(e);
+      if (
+        status === 402 ||
+        msg.includes("402") ||
+        msg.toLowerCase().includes("subscription")
+      ) {
         router.push("/plans");
         return;
       }
@@ -201,7 +224,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       try {
         const latest = await readTrip(tripId);
         setTitle(latest.title ?? null);
-        setStatus(latest.status ?? null);
+        setStatus(coerceTripStatus(latest.status));
         setHasUpdates(!!latest.has_updates_since_generated);
       } catch (e) {
         console.error("readTrip after generate failed", e);
@@ -209,12 +232,13 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
       // 生成後：先頭へ
       topRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
-    } catch (e: any) {
-      if (e?.status === 402) {
+    } catch (e: unknown) {
+      console.error(e);
+      const status = getErrorStatus(e);
+      if (status === 402) {
         router.push("/plans");
         return;
       }
-      console.error(e);
     } finally {
       setIsGenerating(false);
     }

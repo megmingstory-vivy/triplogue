@@ -6,22 +6,21 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { ImagePlus, MapPinPlus, Plus } from "lucide-react";
 import Link from "next/link";
-import { MapPinPlus, Plus, ImagePlus } from "lucide-react";
+import { useEffect, useState } from "react";
 
-import { getActiveTrip, createTrip } from "@/lib/api/trips";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { createTrip, getActiveTrip } from "@/lib/api/trips";
 
-import PinBottomSheet from "@/components/pin/PinBottomSheet";
 import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
 import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
+import PinBottomSheet from "@/components/pin/PinBottomSheet";
 
+import PageContainer from "@/components/layout/PageContainer";
+import Card from "@/components/ui/Card";
+import SubLink from "@/components/ui/SubLink";
 import Toast from "@/components/ui/Toast";
 import Button from "@/components/ui/button";
-import PageContainer from "@/components/layout/PageContainer";
-import SubLink from "@/components/ui/SubLink";
-import Card from "@/components/ui/Card";
 
 type Trip = {
   id: string;
@@ -31,9 +30,6 @@ type Trip = {
   has_generated_text?: boolean;
   has_updates_since_generated?: boolean;
 };
-
-// GET /api/trips/active 用（tripがnullあり）
-type GetActiveTripResponse = { trip: Trip | null };
 
 // POST /api/trips 用（tripは必ずある）
 type CreateTripResponse = { trip: Trip };

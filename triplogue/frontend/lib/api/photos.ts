@@ -9,6 +9,13 @@
 import type { UploadedPhoto } from "@/lib/photo/uploadToStorage";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
+type UploadedPhotoWithPath = UploadedPhoto & { storage_path?: string | null };
+
+function getStoragePath(p: UploadedPhoto): string | null {
+  const maybe = p as UploadedPhotoWithPath;
+  return maybe.storage_path ?? null;
+}
+
 type ImportResponse = {
   created_pin_ids: string[]; // 何個成功したか
   failed: {
@@ -40,7 +47,7 @@ export async function importPhotosToPins(
   for (const p of photos) {
     if (!p.public_url) {
       failed.push({
-        storage_path: (p as any).storage_path ?? null,
+        storage_path: getStoragePath(p),
         public_url: "",
         reason: "missing_public_url",
       });
@@ -66,18 +73,18 @@ export async function importPhotosToPins(
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       failed.push({
-        storage_path: (p as any).storage_path ?? null,
+        storage_path: getStoragePath(p),
         public_url: p.public_url,
         reason: `pin_create_failed status=${res.status} body=${text}`,
       });
       continue;
     }
 
-    const created = await res.json();
+    const created: { id?: string } = (await res.json()) as { id?: string };
     if (created?.id) created_pin_ids.push(created.id);
     else {
       failed.push({
-        storage_path: (p as any).storage_path ?? null,
+        storage_path: getStoragePath(p),
         public_url: p.public_url,
         reason: "missing_created_pin_id",
       });

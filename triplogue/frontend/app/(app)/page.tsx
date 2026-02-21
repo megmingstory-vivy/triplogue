@@ -46,32 +46,16 @@ export default function HomePage() {
   const [pinOpen, setPinOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
 
-  const onImported = async () => {
-    // MVP：ここでは「編集ページへ行けば最新が見える」でもOKだけど
-    // “記録ページでGETも走らせたい”ならここに pins 再取得を置く
-    // まずは確認用ログだけでもOK
-    console.log("imported! (Home)");
-  };
-
   // PHOTO関連
-  const {
-    inputRef,
-    open,
-    stage,
-    progress,
-    result,
-    openPicker,
-    close,
-    handleFiles,
-    startImport,
-  } = usePhotoImportFlow(currentTrip?.id ?? null, async () => {
-    try {
-      const res = await getActiveTrip();
-      setCurrentTrip(res.trip);
-    } catch (e) {
-      console.error(e);
-    }
-  });
+  const { open, stage, progress, result, openPicker, close, startImport } =
+    usePhotoImportFlow(currentTrip?.id ?? null, async () => {
+      try {
+        const res = await getActiveTrip();
+        setCurrentTrip(res.trip);
+      } catch (e) {
+        console.error(e);
+      }
+    });
 
   // トースト関連
   const [toastMessage, setToastMessage] = useState("");

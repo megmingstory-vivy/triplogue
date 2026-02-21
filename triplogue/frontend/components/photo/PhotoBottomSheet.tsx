@@ -14,6 +14,7 @@
 import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
 import { ImagePlus } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 type Props = {
@@ -144,9 +145,12 @@ export default function PhotoBottomSheet({ open, onClose, onSubmit }: Props) {
             </div>
           ) : (
             <div className="space-y-2">
-              <img
+              <Image
                 src={previewUrl ?? ""}
                 alt="preview"
+                width={1200}
+                height={800}
+                unoptimized
                 className="w-full rounded-xl object-cover"
               />
               <button

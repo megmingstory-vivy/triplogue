@@ -133,8 +133,14 @@ export default function HomePage() {
         ) : currentTrip ? (
           <ActiveTrip
             trip={currentTrip}
-            onOpenPin={() => setPinOpen(true)}
-            onImportPhotos={openPicker} // ボタン押下で写真選択が開く
+            onOpenPin={() => {
+              if (!currentTrip?.id) {
+                showToast("進行中の旅がありません");
+                return;
+              }
+              setPinOpen(true);
+            }}
+            onImportPhotos={openPicker}
           />
         ) : (
           <EmptyState onStartTrip={onStartTrip} isCreating={isCreating} />
@@ -152,6 +158,7 @@ export default function HomePage() {
         open={pinOpen}
         onClose={() => setPinOpen(false)}
         onSaved={(msg) => showToast(msg ?? "保存しました")}
+        tripId={currentTrip?.id ?? ""}
       />
 
       {/* 写真選択（TOPボタンから直接開く） */}

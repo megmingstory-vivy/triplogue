@@ -89,7 +89,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
     }
   }, [confirmOpen]);
 
-  //--- statusが確定するまでのpagebootとarchive判定 ---//
+  //--- statusが確定するまでのPageBootとarchive判定 ---//
   useEffect(() => {
     let cancelled = false;
 
@@ -318,39 +318,6 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
               )}
             </div>
           )}
-          {/*--- 未加入の境界 ---*/}
-          {/* 未加入 かつ まだ隠れてる段落があるという条件 */}
-          {/* {!effectiveSubscribed && (
-            <div className="my-10 border-zinc-200 py-10 text-center">
-              <div className="text-[14px] leading-6 text-zinc-700">
-                この先は、旅を文章として
-                <br />
-                読み返す体験になります。
-              </div>
-              <button
-                type="button"
-                className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100"
-                disabled={!tripId || tripId === "undefined"}
-                onClick={async () => {
-                  if (!tripId || tripId === "undefined") return;
-                  try {
-                    const result = await readTrip(tripId);
-                    setGeneratedText(result.text ?? "");
-                    setLocalSubscribed(true); // このページ内で“読める状態”にする
-                    topRef.current?.scrollIntoView({
-                      behavior: "auto",
-                      block: "start",
-                    });
-                  } catch (e) {
-                    console.error(e);
-                    alert(e instanceof Error ? e.message : "read failed");
-                  }
-                }}
-              >
-                読む
-              </button>
-            </div>
-          )} */}
           {/* EXIFなし注記（本文の最後の段落のあと／更新するの前） */}
           {hasGeneratedText && hasExiflessPhotos && (
             <div className="mt-14 text-[13px] leading-6 text-zinc-500">

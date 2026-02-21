@@ -33,23 +33,24 @@ export default function PlansCtaClient({
   const [error, setError] = useState<string | null>(null);
 
   // ★変更：Confirm押下時は Stripe Checkoutへ遷移する
-  const onConfirm = async () => {
-    setError(null);
-    setOpen(false);
+ const onConfirm = async () => {
+  setError(null);
+  setOpen(false);
 
-    if (loading) return;
-    setLoading(true);
+  if (loading) return;
+  setLoading(true);
 
-    try {
-      await startCheckout();
-      // 成功すると Stripe に遷移するので基本ここには戻らない
-    } catch (e: any) {
-      setError(e?.message ?? "決済ページへの移動に失敗しました");
-      setLoading(false);
-      // 必要ならモーダルを再表示してもOK
-      // setOpen(true);
-    }
-  };
+  try {
+    await startCheckout();
+    // 成功すると Stripe に遷移するので基本ここには戻らない
+  } catch (e: unknown) {
+    const message =
+      e instanceof Error ? e.message : "決済ページへの移動に失敗しました";
+
+    setError(message);
+    setLoading(false);
+  }
+};
 
   return (
     <>

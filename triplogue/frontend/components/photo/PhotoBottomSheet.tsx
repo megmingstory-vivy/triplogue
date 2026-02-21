@@ -14,12 +14,16 @@
 import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
 import { ImagePlus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   open: boolean;
   onClose: () => void;
-  onSubmit: (file: File, oneLiner: string) => Promise<void>;
+  onSubmit: (
+    file: File,
+    oneLiner: string,
+    position: { lat: number; lng: number } | null,
+  ) => Promise<void>;
 };
 
 export default function PhotoBottomSheet({ open, onClose, onSubmit }: Props) {
@@ -30,28 +34,83 @@ export default function PhotoBottomSheet({ open, onClose, onSubmit }: Props) {
   const [oneLiner, setOneLiner] = useState("");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  //--- ボトムシート初期化 ---//
+  const resetForm = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setFile(null);
+    setPreviewUrl(null);
+    setOneLiner("");
+    setSaving(false);
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
+  //--------------
+
   if (!open) return null;
+
+  //--- 現在地を取得する関数 ---//
+  const getCurrentPosition = (): Promise<{
+    lat: number;
+    lng: number;
+  } | null> => {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(null);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          resolve({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          });
+        },
+        () => resolve(null),
+        { enableHighAccuracy: true },
+      );
+    });
+  };
 
   const handlePick = () => {
     inputRef.current?.click();
   };
-
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (!selected) return;
+
+    // メモリリーク防止(選び直し時に古いURLを破棄)
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
 
     setFile(selected);
     setPreviewUrl(URL.createObjectURL(selected));
   };
 
+  // saving解除(失敗時に永遠に“取り込み中…”になるのを防ぐ)
   const handleSubmit = async () => {
     if (!file) return;
 
-    setSaving(true);
-    await onSubmit(file, oneLiner);
-    setSaving(false);
-
-    onClose();
+    try {
+      setSaving(true);
+      const position = await getCurrentPosition();
+      await onSubmit(file, oneLiner, position);
+      handleClose();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -61,14 +120,14 @@ export default function PhotoBottomSheet({ open, onClose, onSubmit }: Props) {
         type="button"
         aria-label="close overlay"
         className="absolute inset-0 bg-black/20"
-        onClick={onClose}
+        onClick={handleClose}
       />
 
       {/* シート */}
       <div className="relative w-full rounded-t-2xl bg-white p-6 shadow-lg">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-medium">写真を取り込む</h2>
-          <CloseButton onClick={onClose} label="close modal" />
+          <CloseButton onClick={handleClose} label="close modal" />
         </div>
 
         <div className="mt-4 space-y-4">

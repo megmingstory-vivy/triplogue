@@ -8,30 +8,21 @@
 
 "use client";
 
-import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
-import { useRef, useEffect, useState, useMemo } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Image from "next/image";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { archiveTrip } from "@/lib/api/trips";
-
-import MapPanel from "./_components/MapPanel";
-import ArchiveTripModal from "./_components/ArchiveTripModal";
-
+import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
+import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
 import Button from "@/components/ui/button";
-import CloseButton from "@/components/ui/CloseButton";
-import { getSupabaseClient } from "@/lib/supabase/client";
-import { movePin, patchPin } from "@/lib/api/pins";
 
-// 地図ピンDBのGETで描画pins 型2/17さいとみ
-type Pin = {
-  id: string;
-  location_name: string | null;
-  one_liner: string | null;
-  photo_url: string | null;
-  lat: number;
-  lng: number;
-};
+import CloseButton from "@/components/ui/CloseButton";
+import { getPins, movePin, patchPin, type Pin } from "@/lib/api/pins";
+import { archiveTrip } from "@/lib/api/trips";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import ArchiveTripModal from "./_components/ArchiveTripModal";
+import MapPanel from "./_components/MapPanel";
 
 export default function TripEditClient({
   tripId: _tripId,
@@ -59,33 +50,28 @@ export default function TripEditClient({
     }
   };
 
-  // useEffect で GET して setPins(rows)
+  const fetchPins = async (): Promise<Pin[]> => {
+    if (!_tripId || _tripId === "undefined") return [];
+    const rows = await getPins(_tripId); // ← as を消す
+    setPins(rows);
+    return rows;
+  };
+  const {
+    inputRef: photoInputRef,
+    open: photoOverlayOpen,
+    stage: photoStage,
+    progress: photoProgress,
+    result: photoResult,
+    openPicker: openPhotoPicker,
+    close: closePhotoOverlay,
+    handleFiles: handlePhotoFiles,
+    // startImport を使うならそれでもOK（今回はまとめてなのでinputでOK）
+  } = usePhotoImportFlow(_tripId, fetchPins, { allowMulti: true });
+
+  // 「初回表示でもGET /pins」「あとからでもGET /pins」共通
   useEffect(() => {
-    if (!_tripId || _tripId === "undefined") return;
-
-    (async () => {
-      const sb = getSupabaseClient();
-      if (!sb) return;
-
-      const { data } = await sb.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) return;
-
-      // localhost運用に変更
-      const res = await fetch(`/api/trips/${_tripId}/pins`, {
-        method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      });
-
-      if (!res.ok) {
-        console.error("GET pins failed");
-        return;
-      }
-
-      const rows = await res.json();
-      setPins(rows);
-    })();
+    fetchPins();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [_tripId]);
 
   // 地図でPOST を呼ぶ関数を追加2/17さいとみ
@@ -214,23 +200,8 @@ export default function TripEditClient({
 
       console.log("moved", dir, modalPinId);
 
-      // そのあと pins をGETし直して setPins
-      const sb = getSupabaseClient();
-      if (!sb) throw new Error("Supabase client not initialized");
-
-      const { data } = await sb.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Not authenticated");
-
-      const res = await fetch(`/api/trips/${_tripId}/pins`, {
-        method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      });
-      if (!res.ok) throw new Error("GET pins failed");
-
-      const rows = (await res.json()) as Pin[];
-      setPins(rows);
+      // 🔽 ここに置く
+      const rows = await fetchPins();
 
       // 返り値に合わせて pins を更新
       // パターンA: move APIが「配列」を返す場合
@@ -317,8 +288,37 @@ export default function TripEditClient({
     }
   };
 
+  // ===============================
+  // 地図用に null を除外
+  // ===============================
+  type MapPin = {
+    id: string;
+    lat: number;
+    lng: number;
+  };
+
+  const mapPins: MapPin[] = pins
+    .filter(
+      (p): p is Pin & { lat: number; lng: number } =>
+        p.lat != null && p.lng != null,
+    )
+    .map((p) => ({
+      id: p.id,
+      lat: p.lat,
+      lng: p.lng,
+    }));
+
   return (
     <main className="mx-auto min-h-dvh max-w-[680px] px-4 pb-10 lg:px-6">
+      {/* hidden なので UI に影響なし */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={handlePhotoFiles}
+      />
       {/* Header */}
       <header className="py-4">
         <div className="flex items-center gap-2">
@@ -330,7 +330,7 @@ export default function TripEditClient({
       </header>
 
       <MapPanel
-        pins={pins}
+        pins={mapPins}
         onMapClick={async ({ lat, lng }) => {
           try {
             const created = await createPinByMapClick(_tripId, lat, lng);
@@ -355,10 +355,7 @@ export default function TripEditClient({
         <button
           type="button"
           className="inline-flex items-center gap-1 text-[13px] text-zinc-500 hover:text-zinc-700"
-          onClick={() => {
-            // TODO: 後で実装（Supabase upload）
-            alert("写真追加（未実装）");
-          }}
+          onClick={openPhotoPicker}
         >
           <Plus size={14} strokeWidth={2} />
           写真を追加
@@ -442,6 +439,15 @@ export default function TripEditClient({
         disabled={archiving}
         onClose={() => setArchiveOpen(false)}
         onConfirm={runArchive}
+      />
+
+      <PhotoImportOverlay
+        open={photoOverlayOpen}
+        stage={photoStage}
+        progress={photoProgress}
+        result={photoResult}
+        onClose={closePhotoOverlay}
+        onReopenPicker={openPhotoPicker}
       />
       {/*------- モーダルここから -------*/}
       {modalPinId && (

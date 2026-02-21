@@ -1,6 +1,7 @@
 // lib/api/pins.ts
 // フロントから backend の pins API を叩くための窓口
 // HTTP通信だけを担当するファイル
+
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 // ==============================
@@ -86,4 +87,46 @@ export async function patchPin(pinId: string, patch: PatchPinInput) {
   }
 
   return JSON.parse(text);
+}
+
+// =============================
+// GET（pins一覧）
+// =============================
+export type Pin = {
+  id: string;
+  trip_id: string;
+  location_name: string | null;
+  one_liner: string | null;
+  photo_url: string | null;
+  lat: number | null;
+  lng: number | null;
+  order_index: number | null;
+  day_index: number | null;
+  time_bucket: "morning" | "afternoon" | "evening" | "night" | null;
+  occurred_at: string | null;
+  created_at: string;
+};
+
+async function getAccessToken(): Promise<string> {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Supabase client not initialized");
+
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Not authenticated");
+
+  return token;
+}
+
+export async function getPins(tripId: string): Promise<Pin[]> {
+  const token = await getAccessToken();
+  const res = await fetch(`/api/trips/${tripId}/pins`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+
+  const text = await res.text().catch(() => "");
+  if (!res.ok) throw new Error(`getPins failed: ${res.status} ${text}`);
+
+  return JSON.parse(text) as Pin[];
 }

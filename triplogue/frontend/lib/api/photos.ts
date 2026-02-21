@@ -12,7 +12,6 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 type ImportResponse = {
   created_pin_ids: string[]; // 何個成功したか
   failed: {
-    //何個失敗したか
     storage_path?: string | null;
     public_url: string;
     reason: string;
@@ -25,40 +24,70 @@ export async function importPhotosToPins(
   tripId: string,
   photos: UploadedPhoto[],
   oneLiner?: string,
+  fallbackLat?: number,
+  fallbackLng?: number,
 ) {
-  // Supabase clientを取得
   const supabase = getSupabaseClient();
   if (!supabase) throw new Error("supabase_not_configured");
 
-  //  JWTを取得
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error("missing_access_token");
 
-  //----- 実際のPOST -----//
-  const res = await fetch(`/api/trips/${tripId}/photos/import`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      photos: photos.map((p) => ({
-        storage_path: p.storage_path,
-        public_url: p.public_url,
-      })),
-      one_liner: oneLiner ?? null, // ← 追加
-    }),
-  });
+  const created_pin_ids: string[] = [];
+  const failed: ImportResponse["failed"] = [];
 
-  //   ステータスが200以外なら即失敗, レスポンス本文もログに含める
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`photos_import_failed status=${res.status} body=${text}`);
+  for (const p of photos) {
+    if (!p.public_url) {
+      failed.push({
+        storage_path: (p as any).storage_path ?? null,
+        public_url: "",
+        reason: "missing_public_url",
+      });
+      continue;
+    }
+
+    const res = await fetch(`/api/trips/${tripId}/pins`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        one_liner: oneLiner ?? "",
+        photo_url: p.public_url,
+        lat: fallbackLat ?? null,
+        lng: fallbackLng ?? null,
+        occurred_at: null,
+        location_name: null,
+      }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      failed.push({
+        storage_path: (p as any).storage_path ?? null,
+        public_url: p.public_url,
+        reason: `pin_create_failed status=${res.status} body=${text}`,
+      });
+      continue;
+    }
+
+    const created = await res.json();
+    if (created?.id) created_pin_ids.push(created.id);
+    else {
+      failed.push({
+        storage_path: (p as any).storage_path ?? null,
+        public_url: p.public_url,
+        reason: "missing_created_pin_id",
+      });
+    }
   }
 
-  return (await res.json()) as ImportResponse;
+  return {
+    created_pin_ids,
+    failed,
+    success_count: created_pin_ids.length,
+    failed_count: failed.length,
+  } as ImportResponse;
 }
-
-// storage_path → 後で削除や再処理する時に使える
-// public_url → 表示に使える

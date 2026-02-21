@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 
 import { createTrip, getActiveTrip } from "@/lib/api/trips";
 
+import PhotoBottomSheet from "@/components/photo/PhotoBottomSheet";
 import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
 import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
 import PinBottomSheet from "@/components/pin/PinBottomSheet";
@@ -43,6 +44,14 @@ export default function HomePage() {
   const [booting, setBooting] = useState(true); // booting（初回復元中）
 
   const [pinOpen, setPinOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+
+  const onImported = async () => {
+    // MVP：ここでは「編集ページへ行けば最新が見える」でもOKだけど
+    // “記録ページでGETも走らせたい”ならここに pins 再取得を置く
+    // まずは確認用ログだけでもOK
+    console.log("imported! (Home)");
+  };
 
   // PHOTO関連
   const {
@@ -54,7 +63,15 @@ export default function HomePage() {
     openPicker,
     close,
     handleFiles,
-  } = usePhotoImportFlow(currentTrip?.id ?? null);
+    startImport,
+  } = usePhotoImportFlow(currentTrip?.id ?? null, async () => {
+    try {
+      const res = await getActiveTrip();
+      setCurrentTrip(res.trip);
+    } catch (e) {
+      console.error(e);
+    }
+  });
 
   // トースト関連
   const [toastMessage, setToastMessage] = useState("");
@@ -133,8 +150,14 @@ export default function HomePage() {
         ) : currentTrip ? (
           <ActiveTrip
             trip={currentTrip}
-            onOpenPin={() => setPinOpen(true)}
-            onImportPhotos={openPicker} // ボタン押下で写真選択が開く
+            onOpenPin={() => {
+              if (!currentTrip?.id) {
+                showToast("進行中の旅がありません");
+                return;
+              }
+              setPinOpen(true);
+            }}
+            onImportPhotos={() => setPhotoOpen(true)}
           />
         ) : (
           <EmptyState onStartTrip={onStartTrip} isCreating={isCreating} />
@@ -152,16 +175,15 @@ export default function HomePage() {
         open={pinOpen}
         onClose={() => setPinOpen(false)}
         onSaved={(msg) => showToast(msg ?? "保存しました")}
+        tripId={currentTrip?.id ?? ""}
       />
-
-      {/* 写真選択（TOPボタンから直接開く） */}
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={handleFiles}
+      {/* Photo追加ボトムシート */}
+      <PhotoBottomSheet
+        open={photoOpen}
+        onClose={() => setPhotoOpen(false)}
+        onSubmit={async (file, oneLiner, position) => {
+          await startImport([file], oneLiner, position?.lat, position?.lng);
+        }}
       />
 
       {/* 進捗/結果 overlay */}

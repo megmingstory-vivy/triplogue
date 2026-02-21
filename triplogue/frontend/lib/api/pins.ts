@@ -1,0 +1,89 @@
+// lib/api/pins.ts
+// フロントから backend の pins API を叩くための窓口
+// HTTP通信だけを担当するファイル
+import { getSupabaseClient } from "@/lib/supabase/client";
+
+// ==============================
+// MOVE（ピンの移動）
+// ==============================
+export type MoveDirection = "left" | "right";
+// ↑ backendが up/down なら "up" | "down" に変える
+
+export type MovePinResponse = {
+  pins: Array<{
+    id: string;
+    order_index: number;
+    occurred_at: string | null;
+    created_at: string;
+    // 必要なら他のfieldも足す
+  }>;
+};
+
+export async function movePin(params: {
+  tripId: string; // ← 呼び出し側の都合で受け取ってもOK（使わない）
+  pinId: string;
+  direction: MoveDirection;
+}) {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Supabase client not initialized");
+
+  // ① 認証トークンを取る
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Not authenticated");
+
+  // ② backend API を呼ぶ
+  const res = await fetch(`/api/pins/${params.pinId}/move`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ direction: params.direction }),
+  });
+
+  // ③ エラーハンドリング
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`movePin failed: ${res.status} ${text}`);
+  }
+
+  // move が 204 No Content ならここで落ちるので保険
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) return null;
+
+  return res.json();
+}
+
+// =============================
+// PATCH（ひとことの編集）
+// =============================
+export type PatchPinInput = {
+  location_name?: string | null;
+  one_liner?: string | null;
+};
+
+export async function patchPin(pinId: string, patch: PatchPinInput) {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Supabase client not initialized");
+
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Not authenticated");
+
+  const res = await fetch(`/api/pins/${pinId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(patch),
+  });
+
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`patchPin failed: ${res.status} ${text}`);
+  }
+
+  return JSON.parse(text);
+}

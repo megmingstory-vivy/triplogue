@@ -8,54 +8,116 @@
 
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import Image from "next/image";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import {
+  createPinByMapClick,
+  getPins,
+  movePin,
+  patchPin,
+  type Pin,
+} from "@/lib/api/pins";
+import { archiveTrip } from "@/lib/api/trips";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
 import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
 import Button from "@/components/ui/button";
+import Toast from "@/components/ui/Toast";
 
-import CloseButton from "@/components/ui/CloseButton";
-import { getPins, movePin, patchPin, type Pin } from "@/lib/api/pins";
-import { archiveTrip } from "@/lib/api/trips";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import ArchiveTripModal from "./_components/ArchiveTripModal";
 import MapPanel from "./_components/MapPanel";
+import PinEditModal from "./_components/PinEditModal";
+import PinsEmptyState from "./_components/PinsEmptyState";
+import TripTitleInlineEditor from "./_components/TripTitleInlineEditor";
+import { useModalQueryParam } from "./_components/useModalQueryParam";
 
 export default function TripEditClient({
   tripId: _tripId,
 }: {
   tripId: string;
 }) {
+  // -----------------------
+  // hooks / refs / state
+  // -----------------------
+  const router = useRouter(); // runArchive用
+
   const carouselRef = useRef<HTMLDivElement>(null); // カルーセルのDOM（横スクロールするdiv）に直接アクセスするための“取っ手”
   const [currentIndex, setCurrentIndex] = useState(0); // 「いま何枚目を見てるか」を state で持つ
   const [pins, setPins] = useState<Pin[]>([]); // ダミーデータ削除して初期値を [] にする
 
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
-
   const [moving, setMoving] = useState(false);
 
-  const runArchive = async () => {
-    if (archiving) return;
-    setArchiving(true);
-    try {
-      await archiveTrip(_tripId);
-      // ここは仕様次第：TOPへ戻す or /trips に戻す
-      router.push("/trips");
-    } finally {
-      setArchiving(false);
-    }
+  //-----------------------
+  // 　　　Trip state
+  //-----------------------
+  type Trip = {
+    id: string;
+    title: string | null;
+    status: "active" | "archived";
+  };
+  const [trip, setTrip] = useState<Trip | null>(null);
+
+  //-----------------------
+  // toast
+  //-----------------------
+  const [toastMessage, setToastMessage] = useState("");
+  const [toastVisible, setToastVisible] = useState(false);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    setToastVisible(true);
   };
 
+  //-----------------------
+  // pins fetch
+  //-----------------------
   const fetchPins = async (): Promise<Pin[]> => {
     if (!_tripId || _tripId === "undefined") return [];
-    const rows = await getPins(_tripId); // ← as を消す
+    const rows = await getPins(_tripId);
     setPins(rows);
     return rows;
   };
+
+  //-----------------------
+  // Trip fetch（Trip取得）
+  //-----------------------
+  useEffect(() => {
+    const fetchTrip = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+
+      const res = await fetch(`/api/trips/${_tripId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+
+      const json = await res.json();
+      setTrip(json.trip);
+    };
+
+    fetchTrip();
+  }, [_tripId]);
+
+  //-----------------------
+  // pins fetch（初回 & tripId変更時）
+  //-----------------------
+  useEffect(() => {
+    fetchPins();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [_tripId]);
+
+  //-----------------------
+  // photo import
+  //-----------------------
   const {
     inputRef: photoInputRef,
     open: photoOverlayOpen,
@@ -65,82 +127,19 @@ export default function TripEditClient({
     openPicker: openPhotoPicker,
     close: closePhotoOverlay,
     handleFiles: handlePhotoFiles,
-    // startImport を使うならそれでもOK（今回はまとめてなのでinputでOK）
   } = usePhotoImportFlow(_tripId, fetchPins, { allowMulti: true });
 
-  // 「初回表示でもGET /pins」「あとからでもGET /pins」共通
-  useEffect(() => {
-    fetchPins();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [_tripId]);
+  //-----------------------
+  // modal query (pinId)
+  //-----------------------
+  // モーダル編集用
+  // モーダル表示中のpin（URL pinIdから導出）
+  const {
+    value: modalPinId,
+    open: openModal,
+    close: closeModal,
+  } = useModalQueryParam({ key: "pinId" });
 
-  // 地図でPOST を呼ぶ関数を追加2/17さいとみ
-  async function createPinByMapClick(tripId: string, lat: number, lng: number) {
-    // 🔒 tripId ガード 2/17ayaka追記
-    if (!tripId || tripId === "undefined") {
-      throw new Error("Invalid tripId");
-    }
-
-    const supabase = getSupabaseClient();
-    if (!supabase) throw new Error("Supabase client not initialized");
-
-    const { data, error } = await supabase.auth.getSession();
-    if (error) throw error;
-
-    const token = data.session?.access_token;
-    if (!token) throw new Error("No access_token (ログインしてない)");
-
-    // 2/17ayaka追記（API_BASE env をやめる）
-    const res = await fetch(`/api/trips/${tripId}/pins`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        one_liner: "Pinned",
-        location_name: null,
-        lat,
-        lng,
-        photo_url: null,
-      }),
-    });
-
-    const text = await res.text();
-    if (!res.ok) {
-      // 2/17ayaka追記
-      console.error("POST pins failed:", res.status, text);
-      throw new Error(`HTTP ${res.status}: ${text}`);
-    }
-    return JSON.parse(text);
-  }
-
-  //-------------------------//
-  //         モーダル
-  //-------------------------//
-
-  //----- URLクエリ系 -----//
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const modalPinId = searchParams.get("pinId");
-
-  const openModal = (pinId: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("pinId", pinId);
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
-  };
-
-  const closeModal = () => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("pinId");
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  };
-
-  //--- モーダル編集用(modalIndex / activePin / editLocation / editOneLiner) ---//
-  // ===== モーダル表示中のpin（URL pinIdから導出） =====
   const modalIndex = useMemo(() => {
     if (!modalPinId) return null;
     const idx = pins.findIndex((p) => p.id === modalPinId);
@@ -152,9 +151,20 @@ export default function TripEditClient({
     return pins[modalIndex] ?? null;
   }, [modalIndex, pins]);
 
-  // ===== 編集フォームは「pinIdごとの下書き」を持つ（コピー用useEffect不要） =====
+  //-----------------------
+  // draft (per pinId)
+  //-----------------------
+  // 編集フォームは「pinIdごとの下書き」を持つ
   type Draft = { location_name?: string; one_liner?: string };
   const [draftByPinId, setDraftByPinId] = useState<Record<string, Draft>>({});
+
+  const setDraft = (patch: Draft) => {
+    if (!modalPinId) return;
+    setDraftByPinId((prev) => ({
+      ...prev,
+      [modalPinId]: { ...prev[modalPinId], ...patch },
+    }));
+  };
 
   const editLocation =
     (modalPinId && draftByPinId[modalPinId]?.location_name) ??
@@ -166,17 +176,37 @@ export default function TripEditClient({
     activePin?.one_liner ??
     "";
 
-  const setDraft = (patch: Draft) => {
-    if (!modalPinId) return;
-    setDraftByPinId((prev) => ({
-      ...prev,
-      [modalPinId]: { ...prev[modalPinId], ...patch },
-    }));
+  // モーダル用関数
+  const handleChangeLocation = (v: string) => setDraft({ location_name: v });
+  const handleChangeOneLiner = (v: string) => setDraft({ one_liner: v });
+
+  //-----------------------
+  // actions
+  //-----------------------
+  // 旅終了後トースト
+  const runArchive = async () => {
+    if (archiving) return;
+    setArchiving(true);
+    try {
+      await archiveTrip(_tripId);
+      router.push("/trips?archived=1", { scroll: false });
+    } finally {
+      setArchiving(false);
+    }
   };
 
-  //-----------------------//
-  //     「入れ替え」関数（move詳細はpins.tsx）
-  //-----------------------//
+  // 前の画面へ戻る導線
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/trips");
+    }
+  };
+
+  //---------------------------------//
+  // 「入れ替え」関数（move詳細はpins.tsx）
+  //---------------------------------//
   const swapInModal = async (dir: "prev" | "next") => {
     if (!modalPinId) return;
     if (!_tripId || _tripId === "undefined") return;
@@ -200,8 +230,8 @@ export default function TripEditClient({
 
       console.log("moved", dir, modalPinId);
 
-      // 🔽 ここに置く
       const rows = await fetchPins();
+      showToast("順番を変更しました");
 
       // 返り値に合わせて pins を更新
       // パターンA: move APIが「配列」を返す場合
@@ -210,24 +240,20 @@ export default function TripEditClient({
       // パターンB: move APIが { pins: [...] } を返す場合（こっちが多い）
       // setPins(r.pins);
 
-      // URLはそのまま（pinId固定）
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("pinId", modalPinId);
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-
       // GET後の rows から “本当の位置” を探してスクロール
       const nextIndex = rows.findIndex((p) => p.id === modalPinId);
       if (nextIndex >= 0) {
-        // カルーセルを寄せる
         requestAnimationFrame(() => {
           const el = carouselRef.current;
           if (!el) return;
           el.scrollTo({ left: el.clientWidth * nextIndex, behavior: "smooth" });
+
+          // ✅ スクロール指示の直後に出す
+          showToast("順番を変更しました");
         });
+      } else {
+        showToast("順番を変更しました");
       }
-    } catch (e) {
-      console.error(e);
-      alert("順番の変更に失敗しました");
     } finally {
       setMoving(false);
     }
@@ -309,7 +335,7 @@ export default function TripEditClient({
     }));
 
   return (
-    <main className="mx-auto min-h-dvh max-w-[680px] px-4 pb-10 lg:px-6">
+    <main className="mx-auto min-h-dvh max-w-[680px] px-4 pb-10 lg:px-6 flex flex-col">
       {/* hidden なので UI に影響なし */}
       <input
         ref={photoInputRef}
@@ -319,21 +345,42 @@ export default function TripEditClient({
         className="hidden"
         onChange={handlePhotoFiles}
       />
-      {/* Header */}
-      <header className="py-4">
+      {/*----- Header -----*/}
+      <header className="py-3">
         <div className="flex items-center gap-2">
-          <h1 className="text-[16px] font-semibold text-zinc-900">旅詳細</h1>
-          <span className="rounded-full border border-zinc-200 bg-white px-2 py-[2px] text-[11px] text-zinc-500">
-            編集
-          </span>
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="前の画面に戻る"
+            className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <TripTitleInlineEditor
+              tripId={_tripId}
+              title={trip?.title ?? null}
+              onSaved={(nextTitle) =>
+                setTrip((t) => (t ? { ...t, title: nextTitle } : t))
+              }
+              showToast={showToast}
+            />
+          </div>
         </div>
       </header>
 
+      {/*----- Map panel -----*/}
       <MapPanel
         pins={mapPins}
         onMapClick={async ({ lat, lng }) => {
           try {
-            const created = await createPinByMapClick(_tripId, lat, lng);
+            const created = await createPinByMapClick({
+              tripId: _tripId,
+              lat,
+              lng,
+            });
+
             setPins((prev) => [...prev, created]);
           } catch (e) {
             console.error(e);
@@ -342,105 +389,110 @@ export default function TripEditClient({
         }}
       />
 
-      {/* 下記を上記に差し替えで地図表示2/16さいとみ */}
-      {/* Map strip (placeholder) */}
-      {/* <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
-        <div className="aspect-[16/6] w-full rounded-xl flex items-center justify-center text-[12px] text-zinc-400">
-          MAP（placeholder）
-        </div>
-      </section> */}
-
-      {/* Upload CTA (lucide) */}
-      <div className="mt-3">
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 text-[13px] text-zinc-500 hover:text-zinc-700"
-          onClick={openPhotoPicker}
+      {/*----- Upload CTA -----*/}
+      <div className="mt-4">
+        <div
+          className={[
+            " flex flex-col items-center transition-opacity",
+            pins.length === 0 ? "opacity-0 pointer-events-none" : "opacity-100",
+          ].join(" ")}
+          aria-hidden={pins.length === 0}
         >
-          <Plus size={14} strokeWidth={2} />
-          写真を追加
-        </button>
+          <Button
+            type="button"
+            onClick={openPhotoPicker}
+            className="w-full rounded-xl"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              写真を追加
+            </span>
+          </Button>
+        </div>
       </div>
 
-      {/*----- Pins list ここから -----*/}
+      {/*----- Pins list -----*/}
       <section className="mt-8">
-        <div className="mb-2 flex items-end justify-between">
-          <h2 className="text-[13px] font-medium text-zinc-800">ピン一覧</h2>
+        <div className="px-4">
+          <div className="mx-auto w-full max-w-[620px] flex items-end justify-between">
+            <h2 className="text-[13px] font-medium text-zinc-900 tracking-tight">
+              ピン一覧
+            </h2>
+
+            {pins.length > 0 && (
+              <span className="text-[12px] text-zinc-400">
+                {currentIndex + 1} / {pins.length}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="relative">
-          {/* fade */}
-          <div className="pointer-events-none absolute left-0 top-3 bottom-8 w-10 bg-gradient-to-r from-zinc-50 to-transparent" />
-          <div className="pointer-events-none absolute right-0 top-3 bottom-8 w-10 bg-gradient-to-l from-zinc-50 to-transparent" />
+        {pins.length === 0 ? (
+          <PinsEmptyState onAddPhotos={openPhotoPicker} />
+        ) : (
+          <div className="mt-3 relative">
+            {/* fade（カルーセルの両端フェード） */}
+            <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-zinc-50 to-transparent" />
+            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-zinc-50 to-transparent" />
 
-          <div
-            ref={carouselRef}
-            onScroll={handleScroll}
-            className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [-webkit-overflow-scrolling:touch]"
-          >
-            {/* ・snap-x：横方向にスナップ */}
-            {/* ・snap-mandatory：スクロール後に必ずスナップ位置に吸着 */}
-            {/* ・-webkit-overflow-scrolling:touch：iOSでスクロールがヌルっとなる */}
-
-            {pins.map((pin) => (
-              <div
-                key={pin.id}
-                className="w-full shrink-0 snap-center px-4 pb-2"
-              >
-                {/* w-full shrink-0：1枚が「画面幅ちょうど」、縮まない */}
-
-                <button
-                  type="button"
-                  onClick={() => openModal(String(pin.id))} // 「このカードがクリックされたら、その番号をURLに入れてモーダルを開く」
-                  className="mx-auto block w-full max-w-[620px] rounded-2xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
+            <div
+              ref={carouselRef}
+              onScroll={handleScroll}
+              className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [-webkit-overflow-scrolling:touch]"
+            >
+              {pins.map((pin) => (
+                <div
+                  key={pin.id}
+                  className="w-full shrink-0 snap-center px-4 pb-2"
                 >
-                  <div className="mb-2 text-[12px] text-zinc-500">Day1 昼</div>
-
-                  <div className="flex h-[200px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
-                    PHOTO #{pin.id}
-                  </div>
-
-                  <div className="mt-3">
-                    <div className="text-[13px] font-medium text-zinc-900">
-                      場所名
+                  <button
+                    type="button"
+                    onClick={() => openModal(String(pin.id))}
+                    className="mx-auto block w-full max-w-[620px] rounded-xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
+                  >
+                    <div className="mb-2 text-[12px] text-zinc-500">
+                      Day1 昼
                     </div>
-                    <div className="mt-1 text-[13px] text-zinc-600">
-                      ひとこと…
-                    </div>
-                  </div>
-                </button>
-              </div>
-            ))}
-          </div>
 
-          <div className="mt-2 text-center text-[12px] text-zinc-400">
-            {currentIndex + 1} / {pins.length}
+                    <div className="flex h-[200px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
+                      PHOTO #{pin.id}
+                    </div>
+
+                    <div className="mt-3">
+                      <div className="text-[13px] font-medium text-zinc-900">
+                        場所名
+                      </div>
+                      <div className="mt-1 text-[13px] text-zinc-600">
+                        ひとこと…
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
-      {/* --------- 旅を終える --------*/}
-      <div className="mt-16 border-t border-zinc-200 pt-6 text-center">
-        <div className="text-[12px] text-zinc-500">
-          この旅をここで区切りますか？
-        </div>
-
-        <Button
-          variant="ghost"
-          className="font-medium text-zinc-600 hover:text-zinc-700 hover:underline"
-          onClick={() => setArchiveOpen(true)}
-        >
-          旅を終える
-        </Button>
+      {/*----- 旅を終える -----*/}
+      <div className="mt-auto">
+        {trip && trip.status === "active" && (
+          <div className="mt-16 border-t border-zinc-200 pt-6 text-center">
+            <button
+              onClick={() => setArchiveOpen(true)}
+              className="mt-3 text-[14px] font-medium text-zinc-700 underline underline-offset-4 hover:text-zinc-900"
+            >
+              この旅を終える
+            </button>
+          </div>
+        )}
       </div>
-
       <ArchiveTripModal
         open={archiveOpen}
         disabled={archiving}
         onClose={() => setArchiveOpen(false)}
         onConfirm={runArchive}
       />
-
       <PhotoImportOverlay
         open={photoOverlayOpen}
         stage={photoStage}
@@ -449,170 +501,36 @@ export default function TripEditClient({
         onClose={closePhotoOverlay}
         onReopenPicker={openPhotoPicker}
       />
-      {/*------- モーダルここから -------*/}
-      {modalPinId && (
-        <div className="fixed inset-0 z-50 ">
-          {/* overlay */}
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/20"
-            onClick={closeModal}
-            aria-label="close"
-          />
 
-          {/* modal */}
-          <div className="absolute left-1/2 top-1/2 w-[92%] max-w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-4 shadow-lg max-h-[85vh] overflow-y-auto">
-            <div className="flex items-start justify-between">
-              <div>
-                <div>
-                  {/* <div className="text-[16px] font-medium text-zinc-900">
-                    {activePin?.location_name?.trim()
-                      ? activePin.location_name
-                      : "出来事"}
-                  </div> */}
-                  <div className="text-[14px] py-2 font-semibold text-zinc-700">
-                    ピンの編集
-                  </div>
-                </div>
-              </div>
+      {/*----- Modal -----*/}
+      <PinEditModal
+        open={modalPinId != null}
+        pinId={modalPinId}
+        pin={activePin}
+        index={modalIndex}
+        total={pins.length}
+        editLocation={editLocation}
+        editOneLiner={editOneLiner}
+        onChangeLocation={handleChangeLocation}
+        onChangeOneLiner={handleChangeOneLiner}
+        moving={moving}
+        canSwapPrev={modalIndex != null && modalIndex > 0}
+        canSwapNext={modalIndex != null && modalIndex < pins.length - 1}
+        onSwapPrev={() => swapInModal("prev")}
+        onSwapNext={() => swapInModal("next")}
+        onSave={() => {
+          if (!modalPinId) return;
+          handleSave(modalPinId);
+        }}
+        onClose={closeModal}
+      />
 
-              <CloseButton onClick={closeModal} label="close modal" />
-            </div>
-
-            {/*----- モーダルの中身 -----*/}
-            {/* space-y-4 → 子要素どうしを縦に4px（Tailwind基準で1rem）ずつ間隔を空ける */}
-            <div className=" space-y-2">
-              {/* day/time（いまは仮） */}
-              <div className="text-[12px] text-zinc-500">Day1　昼</div>
-
-              {/* photo */}
-              <div className="overflow-hidden rounded-sm bg-zinc-100">
-                <div className="relative aspect-[16/9] w-full">
-                  {activePin?.photo_url ? (
-                    <Image
-                      src={activePin.photo_url}
-                      alt=""
-                      fill
-                      sizes="(max-width: 520px) 92vw, 520px"
-                      className="object-cover"
-                      priority={modalPinId != null}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-zinc-50">
-                      <div className="text-[11px] tracking-wide text-zinc-300">
-                        no photo
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* 場所名 */}
-              <div>
-                <label className="block text-[12px] text-zinc-500">
-                  場所名
-                </label>
-                <input
-                  value={editLocation}
-                  onChange={(e) => setDraft({ location_name: e.target.value })}
-                  type="text"
-                  placeholder="この場所をどう呼びますか？"
-                  className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
-                />
-              </div>
-
-              {/* ひとこと */}
-              <div>
-                <label className="block text-[12px] text-zinc-500">
-                  ひとこと
-                </label>
-                <textarea
-                  value={editOneLiner}
-                  onChange={(e) => setDraft({ one_liner: e.target.value })}
-                  placeholder="未来の自分へのメモ"
-                  rows={3}
-                  className="mt-1 w-full resize-none rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[14px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
-                />
-              </div>
-
-              {/* actions */}
-              <div className="pt-1 space-y-3">
-                <button
-                  type="button"
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
-                  onClick={() => alert("位置を編集（未実装）")}
-                >
-                  位置を編集
-                </button>
-
-                {/* 順番を変更（入れ替え） */}
-                <div className="pt-2">
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <button
-                      type="button"
-                      className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
-                      onClick={() => swapInModal("prev")}
-                      disabled={moving || modalIndex == null || modalIndex <= 0}
-                      aria-label="前と入れ替え"
-                    >
-                      <ChevronLeft size={18} strokeWidth={2} />
-                    </button>
-
-                    <div className="text-center text-[11px] text-zinc-400">
-                      {modalIndex != null
-                        ? `${modalIndex + 1} / ${pins.length}`
-                        : "- / -"}
-                    </div>
-
-                    <button
-                      type="button"
-                      className="flex items-center justify-center rounded-xl px-3 py-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30"
-                      onClick={() => swapInModal("next")}
-                      disabled={
-                        moving ||
-                        modalIndex == null ||
-                        modalIndex >= pins.length - 1
-                      }
-                      aria-label="次と入れ替え"
-                    >
-                      <ChevronRight size={18} strokeWidth={2} />
-                    </button>
-                  </div>
-
-                  <div className="text-center text-[11px] text-zinc-500">
-                    順番を入れ替え
-                  </div>
-                </div>
-              </div>
-
-              {/* save */}
-              <div className="pt-2">
-                <button
-                  type="button"
-                  className="w-full rounded-xl bg-zinc-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-zinc-800"
-                  onClick={() => {
-                    if (!modalPinId) return;
-                    handleSave(modalPinId);
-                  }}
-                  // 上記に返させて2/17さいとみ
-                  // onClick={() => {
-                  //   // TODO: API 保存に差し替え
-                  //   alert("保存（未実装）");
-                  //   // 保存したら閉じるのが自然
-                  //   // closeModal();
-                  // }}
-                >
-                  保存
-                </button>
-
-                <p className="mt-2 text-center text-[11px] text-zinc-400">
-                  ここでの編集は、文章生成の素材になります
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/*--- トースト(最前面に出したいので1番下に置く) ---*/}
+      <Toast
+        message={toastMessage}
+        visible={toastVisible}
+        onClose={() => setToastVisible(false)}
+      />
     </main>
   );
 }

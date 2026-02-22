@@ -130,3 +130,57 @@ export async function getPins(tripId: string): Promise<Pin[]> {
 
   return JSON.parse(text) as Pin[];
 }
+
+// ------------------------------
+// create pin (map click用)
+// ------------------------------
+// 地図でPOST を呼ぶ関数
+export async function createPinByMapClick(params: {
+  tripId: string;
+  lat: number;
+  lng: number;
+  one_liner?: string;
+}) {
+  const { tripId, lat, lng, one_liner = null } = params;
+
+  if (!tripId || tripId === "undefined") {
+    throw new Error("Invalid tripId");
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase client not initialized");
+  }
+
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new Error("No access_token");
+  }
+
+  const res = await fetch(`/api/trips/${tripId}/pins`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      one_liner,
+      location_name: null,
+      lat,
+      lng,
+      photo_url: null,
+    }),
+  });
+
+  const text = await res.text();
+
+  if (!res.ok) {
+    console.error("POST pins failed:", res.status, text);
+    throw new Error(`HTTP ${res.status}: ${text}`);
+  }
+
+  return JSON.parse(text);
+}

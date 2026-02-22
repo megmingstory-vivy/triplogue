@@ -31,16 +31,19 @@ export default function Toast({
     <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
       <div
         className="
-      min-w-[220px]
-      rounded-2xl
-      border border-gray-300
-      bg-white
-      px-6 py-3
-      text-[14px] font-medium
-      text-gray-800
-      text-center
-      shadow-[0_4px_12px_rgba(0,0,0,0.06)]
-    "
+          w-fit
+          max-w-[90vw]
+          min-w-[260px]
+          rounded-2xl
+          border border-gray-300
+          bg-white
+          px-6 py-3
+          text-[14px] font-medium
+          text-gray-800
+          text-center
+          whitespace-nowrap
+          shadow-[0_4px_12px_rgba(0,0,0,0.06)]
+        "
       >
         {message}
       </div>

@@ -57,11 +57,12 @@ export async function movePin(params: {
 }
 
 // =============================
-// PATCH（ひとことの編集）
+// PATCH（編集）
 // =============================
 export type PatchPinInput = {
   location_name?: string | null;
   one_liner?: string | null;
+  occurred_at?: string | null;
 };
 
 export async function patchPin(pinId: string, patch: PatchPinInput) {
@@ -85,7 +86,7 @@ export async function patchPin(pinId: string, patch: PatchPinInput) {
   if (!res.ok) {
     throw new Error(`patchPin failed: ${res.status} ${text}`);
   }
-
+  if (!text) return null; // 204対策
   return JSON.parse(text);
 }
 

@@ -200,6 +200,7 @@ def create_trip(user_id: str = Depends(current_user_id)):
         .eq("user_id", user_id)
         .execute()
     )
+
     n = (cnt.count or 0) + 1
     title = f"旅 #{n}"
 
@@ -208,13 +209,16 @@ def create_trip(user_id: str = Depends(current_user_id)):
         .insert({"user_id": user_id, "status": "active", "title": title})
         .execute()
     )
+
     created = (ins.data or [None])[0]
     if not created:
         raise HTTPException(status_code=500, detail="Create trip failed")
 
     # insert結果に必要列が無い場合があるので、確実に取り直す
     trip_id = created["id"]
+
     fetched = sb.table("trips").select("*").eq("id", trip_id).limit(1).execute()
+
     r = (fetched.data or [None])[0]
     if not r:
         raise HTTPException(status_code=500, detail="Create trip failed (fetch)")
@@ -248,6 +252,8 @@ def list_trips(user_id: str = Depends(current_user_id)):
         sb.table("trips")
         .select("*")  # ←列指定selectが使えないSDK対策
         .eq("user_id", user_id)
+        .order("status", desc=False)  # active を上に
+        .order("created_at", desc=True)  # 新しい旅を上に
         .execute()
     )
     rows = res.data or []

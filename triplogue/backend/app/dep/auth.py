@@ -16,6 +16,11 @@ logger = logging.getLogger(__name__)
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY")
 
+print("=== BACKEND ENV CHECK ===")
+print("SUPABASE_URL:", SUPABASE_URL)
+print("ANON head:", SUPABASE_ANON_KEY[:20] if SUPABASE_ANON_KEY else None)
+print("=========================")
+
 
 if not SUPABASE_URL or not SUPABASE_ANON_KEY:  # 環境変数がないなら起動時に止める
     raise RuntimeError(

@@ -6,6 +6,9 @@ from supabase import create_client
 
 from app.dep.auth import get_current_user
 
+# 追加：Stripe Checkout 開始
+from app.services.stripe_service import create_subscription_checkout_session
+
 router = APIRouter(prefix="/api/subscription", tags=["subscription"])
 
 ACTIVE_STATUSES = {"active", "trialing"}
@@ -78,3 +81,56 @@ def get_subscription_status(
         "current_period_end": current_period_end,
         "cancel_at_period_end": row.get("cancel_at_period_end"),
     }
+
+
+# 2/20追加：Stripe Checkout セッション作成エンドポイント
+@router.post("/checkout")
+def create_checkout_session(
+    authorization: str | None = Header(default=None),
+    current_user=Depends(get_current_user),
+):
+    """
+    フロントから呼ばれる：
+    POST /api/subscription/checkout
+    -> { checkout_url: "https://checkout.stripe.com/..." }
+    """
+    token = _extract_bearer_token(authorization)
+
+    # current_user の形に合わせて user_id / email を取り出す
+    # （dict型 / pydantic の両対応にする）
+    user_id = None
+    user_email = None
+
+    if isinstance(current_user, dict):
+        user_id = current_user.get("id") or current_user.get("user_id")
+        user_email = current_user.get("email")
+    else:
+        user_id = getattr(current_user, "id", None) or getattr(
+            current_user, "user_id", None
+        )
+        user_email = getattr(current_user, "email", None)
+
+    if not user_id:
+        raise HTTPException(status_code=401, detail="No user id")
+
+    # 既存の Stripe customer_id をDBから取れれば再利用（無くてもOK）
+    customer_id = None
+    try:
+        sb = _sb_user(token)  # ユーザーJWTで読む（RLS効く前提）
+
+        # ✅ subscriptions テーブル運用の場合（おすすめ）
+        # もしあなたのDBが profiles に customer_id を持っているなら、ここを profiles に変える
+        res = sb.table("subscriptions").select("stripe_customer_id").limit(1).execute()
+        row = (res.data or [None])[0]
+        if row:
+            customer_id = row.get("stripe_customer_id")
+    except Exception:
+        customer_id = None
+
+    out = create_subscription_checkout_session(
+        user_id=str(user_id),
+        user_email=user_email,
+        customer_id=customer_id,
+    )
+
+    return {"checkout_url": out["checkout_url"]}

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { ChevronLeft } from "lucide-react";
+// 2/21追加：サブスク状態取得関数をimport
+import { fetchSubscriptionStatus } from "@/lib/api/subscription";
 
 type StatusResponse = {
   subscription_is_active: boolean;
@@ -68,7 +70,9 @@ export default function BillingSuccessPage() {
         return;
       }
 
-      const data2 = (await res.json()) as StatusResponse;
+      // const data2 = (await res.json()) as StatusResponse;
+      // 2/21✅ ここを共通関数に置き換え（FastAPI:8000 を叩く）
+      const data2 = await fetchSubscriptionStatus();
 
       if (data2.subscription_is_active) {
         clearRetryTimer();

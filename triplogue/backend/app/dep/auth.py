@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY")
 
-
 if not SUPABASE_URL or not SUPABASE_ANON_KEY:  # 環境変数がないなら起動時に止める
     raise RuntimeError(
         "SUPABASE_URL / SUPABASE_ANON_KEY is not set in environment variables."

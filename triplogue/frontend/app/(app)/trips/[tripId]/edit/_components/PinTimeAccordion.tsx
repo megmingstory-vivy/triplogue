@@ -1,14 +1,12 @@
 // app/(app)/trips/[tripId]/edit/_components/PinTimeAccordion.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 type Props = {
-  // 表示用（いまは仮でOK、後で day_index/time_bucket に差し替え）
   label: string; // 例: "1日目・昼"
   occurredAt: string | null; // ISO想定
   disabled?: boolean;
-
   onApply: (nextOccurredAtISO: string) => void;
 };
 
@@ -41,9 +39,9 @@ export default function PinTimeAccordion({
   disabled,
   onApply,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
 
-  const initial = useMemo(() => {
+  const initialParts = useMemo(() => {
     if (!occurredAt) return null;
     try {
       return toDateTimeParts(occurredAt);
@@ -52,15 +50,20 @@ export default function PinTimeAccordion({
     }
   }, [occurredAt]);
 
-  const [draftDate, setDraftDate] = useState("");
-  const [draftTime, setDraftTime] = useState("");
+  const [draftDate, setDraftDate] = useState(() => initialParts?.date ?? "");
+  const [draftTime, setDraftTime] = useState(() => initialParts?.time ?? "");
 
-  useEffect(() => {
-    if (!open) return;
-    if (!initial) return;
-    setDraftDate(initial.date);
-    setDraftTime(initial.time);
-  }, [open, initial]);
+  // 開いた時に「現在値」をドラフトへ反映（effect使わず、イベント内でやる）
+  const openPanel = () => {
+    if (initialParts) {
+      setDraftDate(initialParts.date);
+      setDraftTime(initialParts.time);
+    } else {
+      setDraftDate("");
+      setDraftTime("");
+    }
+    setIsOpen(true);
+  };
 
   const canApply = draftDate.length === 10; // 時刻は任意
 
@@ -69,27 +72,26 @@ export default function PinTimeAccordion({
       <button
         type="button"
         disabled={disabled}
-        // disabled={disabled || !occurredAt}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (isOpen ? setIsOpen(false) : openPanel())}
         className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left disabled:opacity-50"
       >
         <div className="text-[12px] text-zinc-500">{label}</div>
 
         <span className="inline-flex items-center rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">
-          {open ? "閉じる" : "変更"}
+          {isOpen ? "閉じる" : "変更"}
         </span>
       </button>
 
       <div
         className={[
           "overflow-hidden transition-all duration-200 ease-out",
-          open ? "max-h-[260px] opacity-100" : "max-h-0 opacity-0",
+          isOpen ? "max-h-[260px] opacity-100" : "max-h-0 opacity-0",
         ].join(" ")}
       >
         <div
           className={[
             "mt-0 rounded-xl border border-zinc-200 bg-zinc-50 p-3 transition-transform duration-150 ease-out",
-            open ? "translate-y-0" : "-translate-y-1",
+            isOpen ? "translate-y-0" : "-translate-y-1",
           ].join(" ")}
         >
           <div className="grid grid-cols-2 gap-3">
@@ -133,7 +135,7 @@ export default function PinTimeAccordion({
             <button
               type="button"
               className="rounded-lg px-3 py-2 text-[13px] text-zinc-600 hover:bg-zinc-100"
-              onClick={() => setOpen(false)}
+              onClick={() => setIsOpen(false)}
             >
               キャンセル
             </button>
@@ -148,7 +150,7 @@ export default function PinTimeAccordion({
                   draftTime && draftTime.length >= 4 ? draftTime : "00:00";
                 const nextISO = toISOFromLocalParts(draftDate, timeForISO);
                 onApply(nextISO);
-                setOpen(false);
+                setIsOpen(false);
               }}
             >
               反映

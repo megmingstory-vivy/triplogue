@@ -29,9 +29,9 @@ export function formatPinTimeLabel(pin: Pin | null) {
 
 //--- 「1日目・昼」を occurred_at から作る関数 ---//
 
-function pad2(n: number) {
-  return String(n).padStart(2, "0");
-}
+// function pad2(n: number) {
+//   return String(n).padStart(2, "0");
+// }
 
 function bucketFromHour(h: number) {
   if (h < 10) return "朝";

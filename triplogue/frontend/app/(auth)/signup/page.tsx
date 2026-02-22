@@ -5,11 +5,12 @@
 
 "use client";
 
+import Button from "@/components/ui/button";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { getSupabaseClient } from "@/lib/supabase/client";
-import { UserPlus } from "lucide-react";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -85,7 +86,7 @@ export default function SignupPage() {
           </div>
 
           {/* カード */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-8 shadow-sm">
             {/* エラー */}
             {error && (
               <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -135,33 +136,27 @@ export default function SignupPage() {
                   登録後、メール確認が必要な場合があります。
                 </p>
               </div>
+            </div>
+            {/* 登録中は押せない・未入力でも押せないボタン */}
+            <Button
+              type="button"
+              variant="primary"
+              onClick={handleSignup}
+              disabled={!canSubmit}
+              className="mt-8 w-full gap-2"
+            >
+              <UserPlus size={18} />
+              {isLoading ? "登録中…" : "登録する"}
+            </Button>
 
-              {/* 登録中は押せない・未入力でも押せないボタン */}
-              <button
-                type="button"
-                onClick={handleSignup}
-                disabled={!canSubmit}
-                className={[
-                  "mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium",
-                  "transition",
-                  canSubmit
-                    ? "bg-zinc-900 text-white hover:bg-zinc-800"
-                    : "cursor-not-allowed bg-zinc-200 text-zinc-500",
-                ].join(" ")}
+            <div className="pt-4 text-center text-sm text-zinc-600">
+              すでにアカウントがありますか？{" "}
+              <Link
+                href="/login"
+                className="font-medium text-zinc-900 hover:opacity-70"
               >
-                <UserPlus size={18} />
-                {isLoading ? "登録中…" : "登録する"}
-              </button>
-
-              <div className="pt-2 text-center text-sm text-zinc-600">
-                すでにアカウントがありますか？{" "}
-                <Link
-                  href="/login"
-                  className="font-medium text-zinc-900 hover:opacity-70"
-                >
-                  ログインへ
-                </Link>
-              </div>
+                ログインへ
+              </Link>
             </div>
           </div>
 

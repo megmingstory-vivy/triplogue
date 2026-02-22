@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { ChevronLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 // 2/21追加：サブスク状態取得関数をimport
 import { fetchSubscriptionStatus } from "@/lib/api/subscription";
 
@@ -168,7 +168,11 @@ export default function BillingSuccessPage() {
 
               {autoRetryDone && (
                 <div className="px-0 py-5">
-                  <Button onClick={manualCheck} disabled={isFetching}>
+                  <Button
+                    onClick={manualCheck}
+                    disabled={isFetching}
+                    className="w-full"
+                  >
                     もう一度確認する
                   </Button>
                 </div>
@@ -178,7 +182,11 @@ export default function BillingSuccessPage() {
           {/* error: 再試行 */}
           {phase === "error" && (
             <div className="mt-8">
-              <Button onClick={manualCheck} disabled={isFetching}>
+              <Button
+                onClick={manualCheck}
+                disabled={isFetching}
+                className="w-full"
+              >
                 再試行
               </Button>
             </div>
@@ -205,7 +213,9 @@ export default function BillingSuccessPage() {
               </div>
 
               <div className="mt-10">
-                <Button onClick={goBack}>旅を続ける</Button>
+                <Button onClick={goBack} className="w-full">
+                  旅を続ける
+                </Button>
               </div>
 
               <p className="mt-4 text-xs text-zinc-500">

@@ -1,35 +1,29 @@
 # app/routers/photos_import.py
-# --- 素材からピンを生成する工程 ---
-# 1. public_url から画像ダウンロード
-# 2. EXIF解析
-# 3. lat / lng / occurred_at 抽出
-# 4. day_index 計算
-# 5. pins テーブルに INSERT
-# 6. result を返す
-
 from __future__ import annotations
 
-import base64
-import json
 import logging
+import uuid
 from datetime import datetime, timezone
 from io import BytesIO
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
 
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException
 from PIL import ExifTags, Image
+from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field
+
+# HEICファイルをPillowで開けるように登録
+register_heif_opener()
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["Photos"])
 
-# main.py から渡される Supabase client（service role）を保持
 _sb = None
 
 
-def set_supabase_client(sb):
+def set_supabase_client(sb) -> None:
     global _sb
     _sb = sb
 
@@ -42,21 +36,11 @@ def _require_sb():
     return _sb
 
 
-def _jwt_payload(token: str) -> dict:
-    try:
-        payload_b64 = token.split(".")[1]
-        pad = "=" * (-len(payload_b64) % 4)
-        return json.loads(base64.urlsafe_b64decode(payload_b64 + pad))
-    except Exception:
-        return {}
-
-
-# ===== 認証：Bearer JWT -> user_id =====
+# --- Auth / Utilities ---
 def get_user_id_from_bearer(authorization: str | None) -> str:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing Bearer token")
     token = authorization.removeprefix("Bearer ").strip()
-
     sb = _require_sb()
     try:
         user = sb.auth.get_user(token).user
@@ -84,7 +68,7 @@ def fetch_trip_owned(trip_id: str, user_id: str) -> dict:
     return row
 
 
-# ===== Request / Response =====
+# --- Request / Response Models ---
 class PhotoImportItem(BaseModel):
     storage_path: Optional[str] = None
     public_url: str = Field(min_length=1)
@@ -110,16 +94,12 @@ class PhotosImportResponse(BaseModel):
     failed_count: int
 
 
-# ===== EXIF helpers =====
+# --- EXIF Helpers ---
 def _exif_get(img: Image.Image) -> dict:
-    """
-    Pillow: 画像にEXIFが無いときは空dictを返す
-    """
     try:
         exif = img.getexif()
         if not exif:
             return {}
-        # tag番号 -> tag名
         named = {}
         for k, v in exif.items():
             name = ExifTags.TAGS.get(k, k)
@@ -130,75 +110,44 @@ def _exif_get(img: Image.Image) -> dict:
 
 
 def _parse_datetime_original(exif: dict) -> Optional[datetime]:
-    """
-    EXIF DateTimeOriginal は "YYYY:MM:DD HH:MM:SS" のことが多い
-    タイムゾーン情報は通常無いので UTC として扱う（MVP）
-    """
     v = exif.get("DateTimeOriginal") or exif.get("DateTime")
     if not v:
         return None
     try:
-        s = str(v).strip()
-        # "2026:02:14 12:34:56"
-        dt = datetime.strptime(s, "%Y:%m:%d %H:%M:%S")
+        dt = datetime.strptime(str(v).strip(), "%Y:%m:%d %H:%M:%S")
         return dt.replace(tzinfo=timezone.utc)
     except Exception:
         return None
 
 
 def _convert_gps_to_deg(value) -> Optional[float]:
-    """
-    GPSの (num,den) や Rational などを float にする
-    """
     try:
-        # value: [ (deg), (min), (sec) ] のことが多い
         d, m, s = value
 
         def _rat(x):
-            # (num,den) / Rational / int / float 対応
             if isinstance(x, tuple) and len(x) == 2:
                 return float(x[0]) / float(x[1]) if x[1] else 0.0
             return float(x)
 
-        deg = _rat(d)
-        minutes = _rat(m)
-        seconds = _rat(s)
-        return deg + (minutes / 60.0) + (seconds / 3600.0)
+        return _rat(d) + (_rat(m) / 60.0) + (_rat(s) / 3600.0)
     except Exception:
         return None
 
 
-def _parse_gps(exif: dict) -> tuple[Optional[float], Optional[float]]:
+def _parse_gps(exif: dict) -> Tuple[Optional[float], Optional[float]]:
     gps = exif.get("GPSInfo")
     if not gps:
         return (None, None)
-
-    # GPSInfo は tag番号のdictのことがあるので、まず tag名に寄せる
-    gps_named = {}
     try:
-        for k, v in gps.items():
-            gps_named[ExifTags.GPSTAGS.get(k, k)] = v
+        gps_named = {ExifTags.GPSTAGS.get(k, k): v for k, v in gps.items()}
     except Exception:
         gps_named = gps if isinstance(gps, dict) else {}
-
-    lat = None
-    lng = None
-
-    lat_val = gps_named.get("GPSLatitude")
-    lat_ref = gps_named.get("GPSLatitudeRef")
-    lng_val = gps_named.get("GPSLongitude")
-    lng_ref = gps_named.get("GPSLongitudeRef")
-
-    if lat_val and lat_ref:
-        lat = _convert_gps_to_deg(lat_val)
-        if lat is not None and str(lat_ref).upper() == "S":
-            lat = -lat
-
-    if lng_val and lng_ref:
-        lng = _convert_gps_to_deg(lng_val)
-        if lng is not None and str(lng_ref).upper() == "W":
-            lng = -lng
-
+    lat = _convert_gps_to_deg(gps_named.get("GPSLatitude"))
+    if lat is not None and str(gps_named.get("GPSLatitudeRef")).upper() == "S":
+        lat = -lat
+    lng = _convert_gps_to_deg(gps_named.get("GPSLongitude"))
+    if lng is not None and str(gps_named.get("GPSLongitudeRef")).upper() == "W":
+        lng = -lng
     return (lat, lng)
 
 
@@ -225,9 +174,6 @@ def _parse_ts(v: Any) -> Optional[datetime]:
 
 
 def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
-    """
-    trip内の最小occurred_atをday1として差分日数+1（occurred_atがあるpinのみ参照）
-    """
     res = (
         sb.table("pins")
         .select("occurred_at")
@@ -245,9 +191,6 @@ def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
 
 
 async def _download_bytes(url: str) -> bytes:
-    """
-    Public URL からバイト列で取得
-    """
     timeout = httpx.Timeout(30.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
         r = await client.get(url)
@@ -256,18 +199,14 @@ async def _download_bytes(url: str) -> bytes:
         return r.content
 
 
-@router.post(
-    "/trips/{trip_id}/photos/import",
-    response_model=PhotosImportResponse,
-)
+# --- Main Logic ---
+@router.post("/trips/{trip_id}/photos/import", response_model=PhotosImportResponse)
 async def import_photos(
     trip_id: str,
     body: PhotosImportRequest,
     user_id: str = Depends(current_user_id),
-):
+) -> PhotosImportResponse:
     sb = _require_sb()
-
-    # 所有チェック（他人のTripを触らせない）
     _ = fetch_trip_owned(trip_id, user_id)
 
     created_pin_ids: List[str] = []
@@ -275,42 +214,91 @@ async def import_photos(
 
     for p in body.photos:
         try:
-            # 1) download
+            # 1) Download
             img_bytes = await _download_bytes(p.public_url)
 
-            # 2) open + exif
+            # 2) Open & Format Check
             img = Image.open(BytesIO(img_bytes))
-            exif = _exif_get(img)
 
+            # ブラウザ表示用のURLを決定（デフォルトは元のURL）
+            final_photo_url = p.public_url
+
+            # HEIC判定
+            url_lower = p.public_url.lower()
+            is_heic = (
+                (img.format and img.format.upper() in {"HEIF", "HEIC"})
+                or ".heic" in url_lower
+                or ".heif" in url_lower
+            )
+
+            print(f"--- [DEBUG] START: {url_lower} (HEIC={is_heic}) ---")
+
+            if is_heic:
+                try:
+                    # JPGに変換
+                    out_buf = BytesIO()
+                    img.convert("RGB").save(out_buf, format="JPEG", quality=90)
+                    out_buf.seek(0)
+
+                    new_filename = f"{uuid.uuid4()}.jpg"
+                    new_storage_path = f"converted/{new_filename}"
+
+                    # Supabase Storage にアップロード
+                    sb.storage.from_("photos").upload(
+                        path=new_storage_path,
+                        file=out_buf.read(),
+                        file_options={"content-type": "image/jpeg"},
+                    )
+
+                    # 公開URLを取得
+                    res_url_obj = sb.storage.from_("photos").get_public_url(
+                        new_storage_path
+                    )
+
+                    if hasattr(res_url_obj, "public_url"):
+                        final_photo_url = res_url_obj.public_url
+                    else:
+                        final_photo_url = str(res_url_obj)
+
+                    print(f"--- [DEBUG] CONVERTED URL: {final_photo_url} ---")
+
+                except Exception as e:
+                    logger.error("HEIC conversion failed: %s", e)
+                    raise RuntimeError("heic_conversion_failed")
+
+            # 3) EXIF解析
+            exif = _exif_get(img)
             occurred_at = _parse_datetime_original(exif)
             lat, lng = _parse_gps(exif)
+
             # EXIF GPSがないときだけ fallback を使う
             if lat is None and lng is None:
                 lat = body.fallback_lat
                 lng = body.fallback_lng
 
-            # 3) day_index / time_bucket
+            # 4) Metadata 計算
             day_index = None
-            time_bucket = None
+            bucket = None
             occurred_iso = None
             if occurred_at is not None:
                 day_index = _calc_day_index(sb, trip_id, occurred_at)
-                time_bucket = _time_bucket(occurred_at)
+                bucket = _time_bucket(occurred_at)
                 occurred_iso = occurred_at.isoformat()
 
-            # 4) insert pin
+            # 5) Insert pin (HEIC対応URLと一言コメントを両方保存)
             one_liner = (body.one_liner or "").strip() or None
+
+            print(f"--- [DEBUG] SAVING TO DB: {final_photo_url} ---")
 
             payload = {
                 "trip_id": trip_id,
-                "photo_url": p.public_url,
+                "photo_url": str(final_photo_url),
                 "one_liner": one_liner,
                 "occurred_at": occurred_iso,
                 "lat": lat,
                 "lng": lng,
                 "day_index": day_index,
-                "time_bucket": time_bucket,
-                # order_index は NULL のまま（並べ替え時に付与）
+                "time_bucket": bucket,
             }
 
             ins = sb.table("pins").insert(payload).execute()
@@ -320,19 +308,13 @@ async def import_photos(
             created_pin_ids.append(ins.data[0]["id"])
 
         except RuntimeError as e:
-            # 期待される失敗（DL失敗/DB失敗など）
-            reason = str(e)
             failed.append(
                 FailedItem(
-                    storage_path=p.storage_path,
-                    public_url=p.public_url,
-                    reason=reason,
+                    storage_path=p.storage_path, public_url=p.public_url, reason=str(e)
                 )
             )
             continue
-
         except Exception:
-            # 予期しない失敗：Traceback を必ずログに出す
             logger.exception("photos/import unexpected_error")
             failed.append(
                 FailedItem(
@@ -343,14 +325,12 @@ async def import_photos(
             )
             continue
 
-    # 素材更新（重要）
-    # last_material_at を now() に更新（pins増えたので）
+    # 素材更新
     try:
         sb.table("trips").update({"last_material_at": "now()"}).eq(
             "id", trip_id
         ).execute()
     except Exception:
-        # 失敗しても import 自体は成功扱いのままにする
         logger.exception("failed to update trips.last_material_at")
 
     return PhotosImportResponse(

@@ -28,7 +28,7 @@ export default function Toast({
   if (!visible) return null; // null を返すと、何も描画しない
 
   return (
-    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50">
+    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100]">
       <div
         className="
           w-fit

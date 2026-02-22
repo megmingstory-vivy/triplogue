@@ -61,6 +61,7 @@ export default function TripEditClient({
   };
   const [trip, setTrip] = useState<Trip | null>(null);
 
+  // トースト
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
 
@@ -262,16 +263,17 @@ export default function TripEditClient({
       // GET後の rows から “本当の位置” を探してスクロール
       const nextIndex = rows.findIndex((p) => p.id === modalPinId);
       if (nextIndex >= 0) {
-        // カルーセルを寄せる
         requestAnimationFrame(() => {
           const el = carouselRef.current;
           if (!el) return;
           el.scrollTo({ left: el.clientWidth * nextIndex, behavior: "smooth" });
+
+          // ✅ スクロール指示の直後に出す
+          showToast("順番を変更しました");
         });
+      } else {
+        showToast("順番を変更しました");
       }
-    } catch (e) {
-      console.error(e);
-      showToast("順番の変更に失敗しました");
     } finally {
       setMoving(false);
     }
@@ -501,11 +503,7 @@ export default function TripEditClient({
         onClose={closePhotoOverlay}
         onReopenPicker={openPhotoPicker}
       />
-      <Toast
-        message={toastMessage}
-        visible={toastVisible}
-        onClose={() => setToastVisible(false)}
-      />
+
       {/*------- モーダルここから -------*/}
       {modalPinId && (
         <div className="fixed inset-0 z-50 ">
@@ -663,6 +661,11 @@ export default function TripEditClient({
           </div>
         </div>
       )}
+      <Toast
+        message={toastMessage}
+        visible={toastVisible}
+        onClose={() => setToastVisible(false)}
+      />
     </main>
   );
 }

@@ -8,7 +8,7 @@
 
 "use client";
 
-import { Plus } from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -195,6 +195,15 @@ export default function TripEditClient({
     }
   };
 
+  // 前の画面へ戻る導線
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/trips");
+    }
+  };
+
   //---------------------------------//
   // 「入れ替え」関数（move詳細はpins.tsx）
   //---------------------------------//
@@ -337,15 +346,28 @@ export default function TripEditClient({
         onChange={handlePhotoFiles}
       />
       {/*----- Header -----*/}
-      <header className="py-4 space-y-1">
-        <TripTitleInlineEditor
-          tripId={_tripId}
-          title={trip?.title ?? null}
-          onSaved={(nextTitle) =>
-            setTrip((t) => (t ? { ...t, title: nextTitle } : t))
-          }
-          showToast={showToast}
-        />
+      <header className="py-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="前の画面に戻る"
+            className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <TripTitleInlineEditor
+              tripId={_tripId}
+              title={trip?.title ?? null}
+              onSaved={(nextTitle) =>
+                setTrip((t) => (t ? { ...t, title: nextTitle } : t))
+              }
+              showToast={showToast}
+            />
+          </div>
+        </div>
       </header>
 
       {/*----- Map panel -----*/}

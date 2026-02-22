@@ -90,10 +90,10 @@ export default function TripTitleInlineEditor({
   return (
     <div className="w-full">
       {!editing ? (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 min-h-[44px]">
           <h1
             className={[
-              "text-[18px] font-semibold leading-tight",
+              "text-[18px] pl-2 font-semibold leading-tight truncate",
               title?.trim() ? "text-zinc-900" : "text-zinc-400",
             ].join(" ")}
           >
@@ -103,7 +103,7 @@ export default function TripTitleInlineEditor({
           <button
             type="button"
             onClick={enterEdit}
-            className="inline-flex h-8 w-5 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
+            className="shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
             aria-label="旅タイトルを編集"
             title="旅タイトルを編集"
           >
@@ -111,37 +111,29 @@ export default function TripTitleInlineEditor({
           </button>
         </div>
       ) : (
-        <div className="w-full">
+        <div className="flex items-center gap-2 min-h-[44px]">
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[16px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
+            className="min-w-0 flex-1 h-[44px] rounded-lg border border-zinc-200 bg-white px-3 text-[16px] text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-zinc-300"
             placeholder="旅のタイトル"
             autoFocus
             onKeyDown={(e) => {
               if (e.key === "Enter") save();
               if (e.key === "Escape") cancel();
             }}
+            onBlur={cancel} // 外クリックで閉じる（好みでON/OFF）
           />
 
-          <div className="mt-2 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={cancel}
-              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
-            >
-              キャンセル
-            </button>
-
-            <button
-              type="button"
-              disabled={saving}
-              onClick={save}
-              className="rounded-xl bg-zinc-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-            >
-              保存
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={saving}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={save}
+            className="shrink-0 h-[36px] rounded-lg px-3 text-[13px] text-zinc-700 hover:bg-zinc-100"
+          >
+            保存
+          </button>
         </div>
       )}
     </div>

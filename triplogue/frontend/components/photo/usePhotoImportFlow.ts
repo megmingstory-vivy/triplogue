@@ -2,33 +2,41 @@
 
 //----- 写真取り込みフロー ----------
 // 選択後に Overlay open → 進捗 → 結果
-
+// components/photo/usePhotoImportFlow.ts
 "use client";
 
-import { useRef, useState } from "react";
 import { importPhotosToPins } from "@/lib/api/photos";
 import {
   uploadPhotosToStorage,
   type UploadedPhoto,
 } from "@/lib/photo/uploadToStorage";
+import { useRef, useState } from "react";
 
-// ダミー
 export type ImportResult = {
   added: number;
   noGeo: number;
   failed: number;
 };
 
-export function usePhotoImportFlow(tripId: string | null) {
-  const inputRef = useRef<HTMLInputElement | null>(null); // 隠れている <input type="file" /> をプログラムからクリックするため
+type Options = {
+  allowMulti?: boolean; // 編集ページだけ true にする
+};
 
-  const [open, setOpen] = useState(false); // Overlay を表示するかどうか
-  const [stage, setStage] = useState<"progress" | "result">("progress"); // 進行中なのか、結果表示なのか
+export function usePhotoImportFlow(
+  tripId: string | null,
+  onImported?: () => void,
+  options?: Options,
+) {
+  const allowMulti = options?.allowMulti ?? false;
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const [open, setOpen] = useState(false);
+  const [stage, setStage] = useState<"progress" | "result">("progress");
   const [uploaded, setUploaded] = useState<UploadedPhoto[]>([]);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<ImportResult | null>(null);
 
-  // 🧹 状態だけ掃除
   const reset = () => {
     setStage("progress");
     setProgress(0);
@@ -40,24 +48,24 @@ export function usePhotoImportFlow(tripId: string | null) {
     inputRef.current?.click();
   };
 
-  // 🧹 UIを閉じる＋掃除
   const close = () => {
     setOpen(false);
-    reset(); // 閉じたら掃除
+    reset();
   };
 
-  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files; // ①選択された写真たちを取得
-    if (!fileList || fileList.length === 0) return;
+  const startImport = async (
+    files: File[],
+    oneLiner?: string,
+    fallbackLat?: number,
+    fallbackLng?: number,
+  ) => {
+    if (!files || files.length === 0) return;
 
-    const files = Array.from(fileList);
+    // ✅ 記録ページは1枚、編集ページは複数
+    if (!allowMulti && files.length !== 1) return;
 
-    e.target.value = ""; // ②失敗した時など、同じ写真を再選択できるように
-
-    // 旅がないときは何もしない（本当はトーストで知らせても良い）
     if (!tripId) return;
 
-    // ③Overlay を開いて取り込みスタート
     setOpen(true);
     reset();
 
@@ -65,19 +73,21 @@ export function usePhotoImportFlow(tripId: string | null) {
       const { uploaded, failed } = await uploadPhotosToStorage({
         tripId,
         files,
-        onProgress: (p) => setProgress(p), // 0..95
+        onProgress: (p) => setProgress(p),
       });
 
-      console.log("uploaded result:", uploaded);
-
       setUploaded(uploaded);
-
-      // 95%で一旦止める（Overlayが「仕上げをしています…」になる）
       setProgress(95);
 
-      // 🔥 backendへ
-      const r = await importPhotosToPins(tripId, uploaded);
-      console.log("import result:", r); // log
+      const r = await importPhotosToPins(
+        tripId,
+        uploaded,
+        oneLiner,
+        fallbackLat,
+        fallbackLng,
+      );
+
+      onImported?.();
 
       setProgress(100);
       setResult({
@@ -95,6 +105,16 @@ export function usePhotoImportFlow(tripId: string | null) {
     }
   };
 
+  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
+    e.target.value = "";
+
+    await startImport(files);
+  };
+
   return {
     inputRef,
     open,
@@ -105,7 +125,6 @@ export function usePhotoImportFlow(tripId: string | null) {
     openPicker,
     close,
     handleFiles,
+    startImport,
   };
 }
-// close() は「UIを閉じる責任」
-// reset() は「状態を初期化する責任」

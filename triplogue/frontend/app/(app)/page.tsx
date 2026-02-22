@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 
 import { createTrip, getActiveTrip } from "@/lib/api/trips";
 
+import PhotoBottomSheet from "@/components/photo/PhotoBottomSheet";
 import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
 import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
 import PinBottomSheet from "@/components/pin/PinBottomSheet";
@@ -43,18 +44,18 @@ export default function HomePage() {
   const [booting, setBooting] = useState(true); // booting（初回復元中）
 
   const [pinOpen, setPinOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   // PHOTO関連
-  const {
-    inputRef,
-    open,
-    stage,
-    progress,
-    result,
-    openPicker,
-    close,
-    handleFiles,
-  } = usePhotoImportFlow(currentTrip?.id ?? null);
+  const { open, stage, progress, result, openPicker, close, startImport } =
+    usePhotoImportFlow(currentTrip?.id ?? null, async () => {
+      try {
+        const res = await getActiveTrip();
+        setCurrentTrip(res.trip);
+      } catch (e) {
+        console.error(e);
+      }
+    });
 
   // トースト関連
   const [toastMessage, setToastMessage] = useState("");
@@ -140,7 +141,7 @@ export default function HomePage() {
               }
               setPinOpen(true);
             }}
-            onImportPhotos={openPicker}
+            onImportPhotos={() => setPhotoOpen(true)}
           />
         ) : (
           <EmptyState onStartTrip={onStartTrip} isCreating={isCreating} />
@@ -160,15 +161,13 @@ export default function HomePage() {
         onSaved={(msg) => showToast(msg ?? "保存しました")}
         tripId={currentTrip?.id ?? ""}
       />
-
-      {/* 写真選択（TOPボタンから直接開く） */}
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={handleFiles}
+      {/* Photo追加ボトムシート */}
+      <PhotoBottomSheet
+        open={photoOpen}
+        onClose={() => setPhotoOpen(false)}
+        onSubmit={async (file, oneLiner, position) => {
+          await startImport([file], oneLiner, position?.lat, position?.lng);
+        }}
       />
 
       {/* 進捗/結果 overlay */}

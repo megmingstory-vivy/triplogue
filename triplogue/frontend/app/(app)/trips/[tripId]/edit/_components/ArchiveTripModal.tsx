@@ -38,7 +38,7 @@ export default function ArchiveTripModal({
             戻る
           </Button>
           <Button
-            className="w-auto px-4 py-2 text-zinc-800"
+            className="!w-auto px-4 py-2 text-zinc-800"
             onClick={onConfirm}
             disabled={disabled}
           >

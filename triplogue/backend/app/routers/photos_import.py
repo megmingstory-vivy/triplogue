@@ -76,6 +76,9 @@ class PhotoImportItem(BaseModel):
 
 class PhotosImportRequest(BaseModel):
     photos: List[PhotoImportItem]
+    one_liner: Optional[str] = None
+    fallback_lat: Optional[float] = None  # 追加(写真にEXIFない場合、現在地を取得)
+    fallback_lng: Optional[float] = None  # 追加
 
 
 class FailedItem(BaseModel):
@@ -217,10 +220,10 @@ async def import_photos(
             # 2) Open & Format Check
             img = Image.open(BytesIO(img_bytes))
 
-            # ブラウザ表示用のURLを決定（デフォルトは元のHEIC URL）
+            # ブラウザ表示用のURLを決定（デフォルトは元のURL）
             final_photo_url = p.public_url
 
-            # HEIC判定の強化
+            # HEIC判定
             url_lower = p.public_url.lower()
             is_heic = (
                 (img.format and img.format.upper() in {"HEIF", "HEIC"})
@@ -252,7 +255,6 @@ async def import_photos(
                         new_storage_path
                     )
 
-                    # 重要：ここで final_photo_url を JPG のものに書き換える！
                     if hasattr(res_url_obj, "public_url"):
                         final_photo_url = res_url_obj.public_url
                     else:
@@ -261,7 +263,6 @@ async def import_photos(
                     print(f"--- [DEBUG] CONVERTED URL: {final_photo_url} ---")
 
                 except Exception as e:
-                    print(f"--- [DEBUG] CONVERSION ERROR: {str(e)} ---")
                     logger.error("HEIC conversion failed: %s", e)
                     raise RuntimeError("heic_conversion_failed")
 
@@ -269,6 +270,11 @@ async def import_photos(
             exif = _exif_get(img)
             occurred_at = _parse_datetime_original(exif)
             lat, lng = _parse_gps(exif)
+
+            # EXIF GPSがないときだけ fallback を使う
+            if lat is None and lng is None:
+                lat = body.fallback_lat
+                lng = body.fallback_lng
 
             # 4) Metadata 計算
             day_index = None
@@ -279,13 +285,15 @@ async def import_photos(
                 bucket = _time_bucket(occurred_at)
                 occurred_iso = occurred_at.isoformat()
 
-            # 5) Insert pin (最終的な URL を DB に保存)
-            # 念押しでログを出す
+            # 5) Insert pin (HEIC対応URLと一言コメントを両方保存)
+            one_liner = (body.one_liner or "").strip() or None
+
             print(f"--- [DEBUG] SAVING TO DB: {final_photo_url} ---")
 
             payload = {
                 "trip_id": trip_id,
                 "photo_url": str(final_photo_url),
+                "one_liner": one_liner,
                 "occurred_at": occurred_iso,
                 "lat": lat,
                 "lng": lng,

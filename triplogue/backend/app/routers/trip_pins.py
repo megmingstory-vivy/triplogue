@@ -64,14 +64,13 @@ def build_photo_url(key: Optional[str]) -> Optional[str]:  # 追加
 # Request Model
 # =========================================
 class PinCreate(BaseModel):
-    one_liner: str
+    one_liner: Optional[str] = None  # null可
     occurred_at: Optional[datetime] = None
     lat: Optional[float] = None
     lng: Optional[float] = None
     photo_url: Optional[str] = None
-
+    location_name: Optional[str] = Field(default=None, max_length=200)
     # 追加: 場所名（nullable + バリデーション）
-    location_name: Optional[str] = Field(default=None, max_length=200)  # 追加
 
 
 # =========================================
@@ -204,9 +203,11 @@ async def create_pin(
     order_index = _next_order_index(sb, trip_id)
 
     # 3) INSERT payload
+    one_liner = (body.one_liner or "").strip() or None
+
     payload = {
         "trip_id": trip_id,
-        "one_liner": body.one_liner,
+        "one_liner": one_liner,
         "photo_url": body.photo_url,
         # 追加: location_name を保存
         "location_name": body.location_name,  # 追加

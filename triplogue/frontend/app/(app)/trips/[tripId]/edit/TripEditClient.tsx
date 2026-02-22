@@ -24,6 +24,7 @@ import { archiveTrip } from "@/lib/api/trips";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import ArchiveTripModal from "./_components/ArchiveTripModal";
 import MapPanel from "./_components/MapPanel";
+import PinsEmptyState from "./_components/PinsEmptyState";
 import TripTitleInlineEditor from "./_components/TripTitleInlineEditor";
 
 export default function TripEditClient({
@@ -40,13 +41,13 @@ export default function TripEditClient({
 
   const [moving, setMoving] = useState(false);
 
+  //--- 旅終了後トースト ---//
   const runArchive = async () => {
     if (archiving) return;
     setArchiving(true);
     try {
       await archiveTrip(_tripId);
-      // ここは仕様次第：TOPへ戻す or /trips に戻す
-      router.push("/trips");
+      router.push("/trips?archived=1", { scroll: false });
     } finally {
       setArchiving(false);
     }
@@ -56,6 +57,7 @@ export default function TripEditClient({
   type Trip = {
     id: string;
     title: string | null;
+    status: "active" | "archived";
   };
   const [trip, setTrip] = useState<Trip | null>(null);
 
@@ -361,7 +363,7 @@ export default function TripEditClient({
         className="hidden"
         onChange={handlePhotoFiles}
       />
-      {/* Header */}
+      {/*----- Header -----*/}
       <header className="py-4 space-y-1">
         <TripTitleInlineEditor
           tripId={_tripId}
@@ -373,7 +375,7 @@ export default function TripEditClient({
         />
       </header>
 
-      {/* Map */}
+      {/*----- Map panel -----*/}
       <MapPanel
         pins={mapPins}
         onMapClick={async ({ lat, lng }) => {
@@ -386,85 +388,47 @@ export default function TripEditClient({
           }
         }}
       />
-      {/* 下記を上記に差し替えで地図表示2/16さいとみ */}
-      {/* Map strip (placeholder) */}
-      {/* <section className=" rounded-sm border border-zinc-200 bg-zinc-50">
-        <div className="aspect-[16/6] w-full rounded-xl flex items-center justify-center text-[12px] text-zinc-400">
-          MAP（placeholder）
-        </div>
-      </section> */}
 
-      {/* Upload CTA */}
+      {/*----- Upload CTA -----*/}
       <div className="mt-4">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={openPhotoPicker}
-          className="
-    w-full
-    rounded-2xl border border-zinc-200 bg-white
-    px-4 py-4
-    hover:bg-zinc-50
-  "
+        <div
+          className={[
+            " flex flex-col items-center transition-opacity",
+            pins.length === 0 ? "opacity-0 pointer-events-none" : "opacity-100",
+          ].join(" ")}
+          aria-hidden={pins.length === 0}
         >
-          {/* 中身を“ひとつの塊”にする */}
-          <div className="mx-auto flex flex-col items-start">
-            {/* 上段：＋ と タイトル */}
-            <div className="flex items-center gap-3">
-              <Plus className="h-4 w-4 shrink-0 text-zinc-500" />
-              <span className="text-[14px] font-medium leading-5 text-zinc-800">
-                写真を追加
-              </span>
-            </div>
-
-            {/* 下段：説明（左揃え） */}
-            <p className="mt-1 text-[11px] leading-4 text-zinc-400">
-              まとめて追加できます
-            </p>
-          </div>
-        </Button>
+          <Button
+            type="button"
+            onClick={openPhotoPicker}
+            className="w-full rounded-xl"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              写真を追加
+            </span>
+          </Button>
+        </div>
       </div>
 
       {/*----- Pins list -----*/}
       <section className="mt-8">
-        {/* 見出しもカード幅に揃える */}
         <div className="px-4">
-          <div className="mx-auto w-full max-w-[620px]">
-            <h2 className="text-[13px] font-medium text-zinc-800">ピン一覧</h2>
+          <div className="mx-auto w-full max-w-[620px] flex items-end justify-between">
+            <h2 className="text-[13px] font-medium text-zinc-900 tracking-tight">
+              ピン一覧
+            </h2>
+
+            {pins.length > 0 && (
+              <span className="text-[12px] text-zinc-400">
+                {currentIndex + 1} / {pins.length}
+              </span>
+            )}
           </div>
         </div>
 
         {pins.length === 0 ? (
-          <div className="mt-3 px-4">
-            <div
-              className="
-      mx-auto w-full max-w-[620px]
-      rounded-2xl border border-zinc-200 bg-white
-      p-5
-      min-h-[220px]
-      flex flex-col justify-center
-    "
-            >
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5 h-8 w-8 rounded-xl bg-zinc-100 flex items-center justify-center">
-                  <Plus className="h-4 w-4 text-zinc-400" />
-                </div>
-
-                <div className="flex-1">
-                  <div className="text-[14px] font-semibold leading-6 text-zinc-900">
-                    まだピンがありません
-                  </div>
-                  <p className="mt-1 text-[13px] leading-5 text-zinc-600">
-                    写真を追加すると、自動でピンが作られます
-                  </p>
-
-                  <p className="mt-3 text-[12px] leading-5 text-zinc-500">
-                    GPSがない写真は現在地にピンを置きます
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <PinsEmptyState onAddPhotos={openPhotoPicker} />
         ) : (
           <div className="mt-3 relative">
             {/* fade（カルーセルの両端フェード） */}
@@ -484,7 +448,7 @@ export default function TripEditClient({
                   <button
                     type="button"
                     onClick={() => openModal(String(pin.id))}
-                    className="mx-auto block w-full max-w-[620px] rounded-2xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
+                    className="mx-auto block w-full max-w-[620px] rounded-xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
                   >
                     <div className="mb-2 text-[12px] text-zinc-500">
                       Day1 昼
@@ -506,30 +470,22 @@ export default function TripEditClient({
                 </div>
               ))}
             </div>
-
-            <div className="mt-2 text-center text-[12px] text-zinc-400">
-              {currentIndex + 1} / {pins.length}
-            </div>
           </div>
         )}
       </section>
-      {/* ----- 旅を終える -----*/}
-      <div className="mt-auto pt-10">
-        <div
-          className={`border-t border-zinc-200 pt-6 text-center ${pins.length === 0 ? "mt-28" : "mt-16"}`}
-        >
-          <div className="text-[12px] text-zinc-500">
-            この旅をここで区切りますか？
-          </div>
 
-          <Button
-            variant="ghost"
-            className="mt-2 font-medium text-zinc-600 hover:text-zinc-700 hover:underline"
-            onClick={() => setArchiveOpen(true)}
-          >
-            旅を終える
-          </Button>
-        </div>
+      {/*----- 旅を終える -----*/}
+      <div className="mt-auto">
+        {trip && trip.status === "active" && (
+          <div className="mt-16 border-t border-zinc-200 pt-6 text-center">
+            <button
+              onClick={() => setArchiveOpen(true)}
+              className="mt-3 text-[14px] font-medium text-zinc-700 underline underline-offset-4 hover:text-zinc-900"
+            >
+              この旅を終える
+            </button>
+          </div>
+        )}
       </div>
       <ArchiveTripModal
         open={archiveOpen}
@@ -695,13 +651,6 @@ export default function TripEditClient({
                     if (!modalPinId) return;
                     handleSave(modalPinId);
                   }}
-                  // 上記に返させて2/17さいとみ
-                  // onClick={() => {
-                  //   // TODO: API 保存に差し替え
-                  //   alert("保存（未実装）");
-                  //   // 保存したら閉じるのが自然
-                  //   // closeModal();
-                  // }}
                 >
                   保存
                 </button>

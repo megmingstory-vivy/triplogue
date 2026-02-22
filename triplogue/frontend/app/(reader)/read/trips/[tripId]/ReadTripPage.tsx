@@ -318,27 +318,22 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
               {status === "archived" ? (
                 isOnline ? (
-                  <button
-                    type="button"
-                    disabled={!canUpdate}
-                    onClick={() => setGenModalOpen(true)}
-                    className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
+                  <Button variant="primary" className="mt-6 px-6 py-2">
                     まとめる
-                  </button>
+                  </Button>
                 ) : (
                   <div className="mt-5 text-[13px] text-zinc-400">
                     （オフライン中はまとめられません）
                   </div>
                 )
               ) : (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  className="mt-6 px-6 py-2"
                   onClick={onGoEdit}
-                  className="mt-5 rounded-full border border-zinc-300 px-4 py-2 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100"
                 >
                   旅を終える（編集へ）
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -410,6 +405,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
           <div className="mx-auto max-w-[640px] px-5 pb-6 pt-3 sm:px-6">
             <div className="border-t border-zinc-200 pt-4">
               <Button
+                className="w-full"
                 onClick={onGoEdit}
                 disabled={!tripId || tripId === "undefined"}
               >

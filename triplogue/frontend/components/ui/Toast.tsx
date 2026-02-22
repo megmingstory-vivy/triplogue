@@ -13,7 +13,7 @@ export default function Toast({
   message,
   visible,
   onClose,
-  duration = 1200,
+  duration = 1800,
 }: Props) {
   useEffect(() => {
     if (!visible) return; // visible が falseなら何もしない

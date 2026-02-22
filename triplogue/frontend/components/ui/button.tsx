@@ -2,8 +2,10 @@
 //----- 共通 Buttonデザイン -----//
 import React from "react";
 
+type Variant = "primary" | "ghost" | "outline";
+
 type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "ghost";
+  variant?: Variant;
 };
 
 export default function Button({
@@ -16,8 +18,10 @@ export default function Button({
 
   const styles =
     variant === "primary"
-      ? "w-full rounded-full border border-zinc-300 bg-white px-4 py-3 text-[14px] text-zinc-900 hover:bg-zinc-50 hover:shadow-sm active:bg-zinc-100 active:scale-[0.99]"
-      : "rounded-xl px-3 py-2 text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800";
+      ? "rounded-full border border-zinc-300 bg-white px-4 py-3 text-[14px] text-zinc-900 hover:bg-zinc-50 hover:shadow-sm active:bg-zinc-100 active:scale-[0.99]"
+      : variant === "outline"
+        ? "rounded-xl border border-zinc-300 bg-white px-4 py-3 text-[14px] text-zinc-800 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.99]"
+        : "rounded-xl px-3 py-2 text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-800";
 
   return <button className={[base, styles, className].join(" ")} {...props} />;
 }

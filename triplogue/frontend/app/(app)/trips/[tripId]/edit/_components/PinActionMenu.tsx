@@ -8,7 +8,7 @@
 
 "use client";
 
-import { MoreVertical } from "lucide-react";
+import { MoreVertical, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -104,13 +104,14 @@ export default function PinActionMenu({ onEditLocation, onDelete }: Props) {
 
       <button
         type="button"
-        className="block w-full px-3 py-2 text-left text-[13px] text-red-600 hover:bg-red-50"
+        className="flex w-full items-center gap-1 px-3 py-2 text-left text-[13px] font-medium text-red-600 hover:bg-red-50"
         onClick={() => {
           setOpen(false);
           onDelete();
         }}
         role="menuitem"
       >
+        <Trash2 size={14} className="shrink-0" />
         削除
       </button>
     </div>

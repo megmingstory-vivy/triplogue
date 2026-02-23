@@ -6,10 +6,10 @@
 
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import PlansModal from "@/components/plans/PlansModal";
 import Button from "@/components/ui/button";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 // ★追加：Checkout開始関数をimport
 import { startCheckout } from "@/lib/api/subscription";
@@ -23,7 +23,6 @@ type Props = {
 export default function PlansCtaClient({
   ctaLabel,
   laterLabel = "あとで考える",
-  onConfirmedNavigateTo,
 }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -33,24 +32,24 @@ export default function PlansCtaClient({
   const [error, setError] = useState<string | null>(null);
 
   // ★変更：Confirm押下時は Stripe Checkoutへ遷移する
- const onConfirm = async () => {
-  setError(null);
-  setOpen(false);
+  const onConfirm = async () => {
+    setError(null);
+    setOpen(false);
 
-  if (loading) return;
-  setLoading(true);
+    if (loading) return;
+    setLoading(true);
 
-  try {
-    await startCheckout();
-    // 成功すると Stripe に遷移するので基本ここには戻らない
-  } catch (e: unknown) {
-    const message =
-      e instanceof Error ? e.message : "決済ページへの移動に失敗しました";
+    try {
+      await startCheckout();
+      // 成功すると Stripe に遷移するので基本ここには戻らない
+    } catch (e: unknown) {
+      const message =
+        e instanceof Error ? e.message : "決済ページへの移動に失敗しました";
 
-    setError(message);
-    setLoading(false);
-  }
-};
+      setError(message);
+      setLoading(false);
+    }
+  };
 
   return (
     <>
@@ -59,7 +58,11 @@ export default function PlansCtaClient({
       </Button>
 
       <div className="mt-6 text-center">
-        <Button variant="ghost" onClick={() => router.back()} disabled={loading}>
+        <Button
+          variant="ghost"
+          onClick={() => router.back()}
+          disabled={loading}
+        >
           {laterLabel}
         </Button>
       </div>

@@ -6,8 +6,11 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 
+import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
 import type { Pin } from "@/lib/api/pins";
+import PinTimeAccordion from "./PinTimeAccordion";
+import { formatPinLabelForModal } from "./pinTimeLabel";
 
 type Props = {
   open: boolean;
@@ -22,6 +25,7 @@ type Props = {
   editOneLiner: string;
   onChangeLocation: (v: string) => void;
   onChangeOneLiner: (v: string) => void;
+  onApplyOccurredAt: (pinId: string, nextISO: string) => void;
 
   moving: boolean;
   canSwapPrev: boolean;
@@ -43,6 +47,7 @@ export default function PinEditModal({
   editOneLiner,
   onChangeLocation,
   onChangeOneLiner,
+  onApplyOccurredAt,
   moving,
   canSwapPrev,
   canSwapNext,
@@ -74,7 +79,16 @@ export default function PinEditModal({
 
         <div className="space-y-2">
           {/* day/time（いまは仮） */}
-          <div className="text-[12px] text-zinc-500">Day1　昼</div>
+          {/* day/time */}
+          <PinTimeAccordion
+            label={formatPinLabelForModal(pin)}
+            occurredAt={pin?.occurred_at ?? null}
+            disabled={pinId == null}
+            onApply={async (nextISO) => {
+              if (!pinId) return;
+              onApplyOccurredAt(pinId, nextISO);
+            }}
+          />
 
           {/* photo */}
           <div className="overflow-hidden rounded-sm bg-zinc-100">
@@ -168,14 +182,14 @@ export default function PinEditModal({
 
           {/* save */}
           <div className="pt-2">
-            <button
+            <Button
               type="button"
-              className="w-full rounded-xl bg-zinc-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-zinc-800"
+              className="w-full rounded-2xl"
               onClick={onSave}
               disabled={pinId == null}
             >
               保存
-            </button>
+            </Button>
 
             <p className="mt-2 text-center text-[11px] text-zinc-400">
               ここでの編集は、文章生成の素材になります

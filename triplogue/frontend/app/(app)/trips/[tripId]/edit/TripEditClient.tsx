@@ -31,6 +31,7 @@ import ArchiveTripModal from "./_components/ArchiveTripModal";
 import MapPanel from "./_components/MapPanel";
 import PinEditModal from "./_components/PinEditModal";
 import PinsEmptyState from "./_components/PinsEmptyState";
+import { formatPinLabelForCard } from "./_components/pinTimeLabel";
 import TripTitleInlineEditor from "./_components/TripTitleInlineEditor";
 import { useModalQueryParam } from "./_components/useModalQueryParam";
 
@@ -273,7 +274,26 @@ export default function TripEditClient({
 
     setCurrentIndex(index);
   };
+  // ===============================
+  // ピンのoccurred_at即PATCH（反映ボタン用）
+  // ===============================
+  const applyOccurredAt = async (pinId: string, nextISO: string) => {
+    try {
+      const updated = await patchPin(pinId, { occurred_at: nextISO });
 
+      // pins state 更新
+      setPins((prev) =>
+        prev.map((p) =>
+          String(p.id) === String(pinId) ? { ...p, ...updated } : p,
+        ),
+      );
+
+      showToast("日時を更新しました");
+    } catch (e) {
+      console.error(e);
+      showToast("日時の更新に失敗しました");
+    }
+  };
   // ===============================
   // ピンのPATCH(詳細はpins.tsx)
   // ===============================
@@ -296,7 +316,9 @@ export default function TripEditClient({
 
       // pins state 更新
       setPins((prev) =>
-        prev.map((p) => (p.id === pinId ? { ...p, ...updated } : p)),
+        prev.map((p) =>
+          String(p.id) === String(pinId) ? { ...p, ...updated } : p,
+        ),
       );
 
       // 下書きクリア（任意）
@@ -450,8 +472,9 @@ export default function TripEditClient({
                     onClick={() => openModal(String(pin.id))}
                     className="mx-auto block w-full max-w-[620px] rounded-xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
                   >
-                    <div className="mb-2 text-[12px] text-zinc-500">
-                      Day1 昼
+                    {/* 日時編集 */}
+                    <div className="mb-2 h-4 text-[12px] leading-4 text-zinc-500">
+                      {formatPinLabelForCard(pin)}
                     </div>
 
                     <div className="flex h-[200px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
@@ -513,6 +536,7 @@ export default function TripEditClient({
         editOneLiner={editOneLiner}
         onChangeLocation={handleChangeLocation}
         onChangeOneLiner={handleChangeOneLiner}
+        onApplyOccurredAt={(pinId, nextISO) => applyOccurredAt(pinId, nextISO)}
         moving={moving}
         canSwapPrev={modalIndex != null && modalIndex > 0}
         canSwapNext={modalIndex != null && modalIndex < pins.length - 1}

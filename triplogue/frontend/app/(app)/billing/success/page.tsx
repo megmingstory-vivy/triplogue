@@ -8,13 +8,6 @@ import { useEffect, useRef, useState } from "react";
 // 2/21追加：サブスク状態取得関数をimport
 import { fetchSubscriptionStatus } from "@/lib/api/subscription";
 
-type StatusResponse = {
-  subscription_is_active: boolean;
-  status?: string | null;
-  current_period_end?: string | null;
-  cancel_at_period_end?: boolean | null;
-};
-
 type Phase = "active" | "pending" | "error";
 
 export default function BillingSuccessPage() {

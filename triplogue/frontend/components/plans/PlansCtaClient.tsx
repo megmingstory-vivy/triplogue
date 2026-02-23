@@ -23,7 +23,6 @@ type Props = {
 export default function PlansCtaClient({
   ctaLabel,
   laterLabel = "あとで考える",
-  onConfirmedNavigateTo,
 }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);

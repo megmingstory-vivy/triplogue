@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from datetime import datetime, timezone
 from io import BytesIO
@@ -12,6 +13,19 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from PIL import ExifTags, Image
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field
+
+# --- ここ追加2/22 ---
+
+
+def _photos_public_base() -> str:
+    supabase_url = os.environ.get("SUPABASE_URL")
+    if not supabase_url:
+        raise RuntimeError("SUPABASE_URL is not set")
+
+    return f"{supabase_url.rstrip('/')}/storage/v1/object/public/photos"
+
+
+# ------------------
 
 # HEICファイルをPillowで開けるように登録
 register_heif_opener()
@@ -199,6 +213,32 @@ async def _download_bytes(url: str) -> bytes:
         return r.content
 
 
+def _key_from_public_url(public_url: str) -> Optional[str]:
+    base = _photos_public_base().rstrip("/") + "/"
+    if public_url.startswith(base):
+        return public_url[len(base) :]
+    return None
+
+
+def _make_w1200_jpeg(img: Image.Image) -> bytes:
+    im = img.convert("RGB")
+    w, h = im.size
+
+    # 幅1200以下ならそのまま再エンコード（統一）
+    if w <= 1200:
+        out = BytesIO()
+        im.save(out, format="JPEG", quality=88, optimize=True)
+        return out.getvalue()
+
+    new_w = 1200
+    new_h = int(h * (new_w / w))
+    im = im.resize((new_w, new_h), Image.LANCZOS)
+
+    out = BytesIO()
+    im.save(out, format="JPEG", quality=88, optimize=True)
+    return out.getvalue()
+
+
 # --- Main Logic ---
 @router.post("/trips/{trip_id}/photos/import", response_model=PhotosImportResponse)
 async def import_photos(
@@ -207,6 +247,7 @@ async def import_photos(
     user_id: str = Depends(current_user_id),
 ) -> PhotosImportResponse:
     sb = _require_sb()
+    logger.error("### HIT photos/import NEW CODE ###")
     _ = fetch_trip_owned(trip_id, user_id)
 
     created_pin_ids: List[str] = []
@@ -217,56 +258,67 @@ async def import_photos(
             # 1) Download
             img_bytes = await _download_bytes(p.public_url)
 
-            # 2) Open & Format Check
+            # 2) Open
             img = Image.open(BytesIO(img_bytes))
+            img.load()  # 念のため先に読み切る
 
-            # ブラウザ表示用のURLを決定（デフォルトは元のURL）
+            # ブラウザ表示用のURL（デフォルトは元のURL）
             final_photo_url = p.public_url
+
+            # 元画像のkey（storage_pathが来ないことがあるので public_url から補完）
+            orig_key = (
+                p.storage_path or _key_from_public_url(p.public_url) or ""
+            ).strip() or None
 
             # HEIC判定
             url_lower = p.public_url.lower()
+            path_lower = (p.storage_path or "").lower()
             is_heic = (
                 (img.format and img.format.upper() in {"HEIF", "HEIC"})
                 or ".heic" in url_lower
                 or ".heif" in url_lower
+                or path_lower.endswith(".heic")
+                or path_lower.endswith(".heif")
             )
 
             print(f"--- [DEBUG] START: {url_lower} (HEIC={is_heic}) ---")
 
+            # 2.5) HEICなら表示用JPEGを作って保存して、photo_urlを差し替える
+            display_key: Optional[str] = orig_key
             if is_heic:
                 try:
-                    # JPGに変換
                     out_buf = BytesIO()
                     img.convert("RGB").save(out_buf, format="JPEG", quality=90)
-                    out_buf.seek(0)
+                    jpeg_bytes = out_buf.getvalue()
 
-                    new_filename = f"{uuid.uuid4()}.jpg"
-                    new_storage_path = f"converted/{new_filename}"
-
-                    # Supabase Storage にアップロード
+                    display_key = f"converted/{uuid.uuid4()}.jpg"
                     sb.storage.from_("photos").upload(
-                        path=new_storage_path,
-                        file=out_buf.read(),
+                        path=display_key,
+                        file=jpeg_bytes,
                         file_options={"content-type": "image/jpeg"},
                     )
 
-                    # 公開URLを取得
-                    res_url_obj = sb.storage.from_("photos").get_public_url(
-                        new_storage_path
-                    )
-
-                    if hasattr(res_url_obj, "public_url"):
-                        final_photo_url = res_url_obj.public_url
-                    else:
-                        final_photo_url = str(res_url_obj)
-
-                    print(f"--- [DEBUG] CONVERTED URL: {final_photo_url} ---")
+                    # 変換後URLは自前で組む
+                    final_photo_url = f"{_photos_public_base()}/{display_key}"
 
                 except Exception as e:
                     logger.error("HEIC conversion failed: %s", e)
                     raise RuntimeError("heic_conversion_failed")
 
-            # 3) EXIF解析
+            # 3) w1200を生成して保存（★ここが今まで無かった）
+            try:
+                w1200_bytes = _make_w1200_jpeg(img)
+                w1200_key = f"w1200/{uuid.uuid4()}.jpg"
+                sb.storage.from_("photos").upload(
+                    path=w1200_key,
+                    file=w1200_bytes,
+                    file_options={"content-type": "image/jpeg"},
+                )
+            except Exception as e:
+                logger.error("w1200 generation/upload failed: %s", e)
+                raise RuntimeError("w1200_failed")
+
+            # 4) EXIF解析（GPS/日時）
             exif = _exif_get(img)
             occurred_at = _parse_datetime_original(exif)
             lat, lng = _parse_gps(exif)
@@ -276,7 +328,7 @@ async def import_photos(
                 lat = body.fallback_lat
                 lng = body.fallback_lng
 
-            # 4) Metadata 計算
+            # 5) Metadata 計算
             day_index = None
             bucket = None
             occurred_iso = None
@@ -285,14 +337,15 @@ async def import_photos(
                 bucket = _time_bucket(occurred_at)
                 occurred_iso = occurred_at.isoformat()
 
-            # 5) Insert pin (HEIC対応URLと一言コメントを両方保存)
-            one_liner = (body.one_liner or "").strip() or None
-
             print(f"--- [DEBUG] SAVING TO DB: {final_photo_url} ---")
+
+            # 6) Insert pin
+            one_liner = (body.one_liner or "").strip() or None
 
             payload = {
                 "trip_id": trip_id,
                 "photo_url": str(final_photo_url),
+                "photo_key_w1200": w1200_key,  # ★w1200のkeyを入れる（convertedじゃない）
                 "one_liner": one_liner,
                 "occurred_at": occurred_iso,
                 "lat": lat,
@@ -327,9 +380,9 @@ async def import_photos(
 
     # 素材更新
     try:
-        sb.table("trips").update({"last_material_at": "now()"}).eq(
-            "id", trip_id
-        ).execute()
+        sb.table("trips").update(
+            {"last_material_at": datetime.now(timezone.utc).isoformat()}
+        ).eq("id", trip_id).execute()
     except Exception:
         logger.exception("failed to update trips.last_material_at")
 

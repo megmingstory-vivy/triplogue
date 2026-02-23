@@ -1,3 +1,5 @@
+// frontend/app/(auth)/login/page.tsx
+
 //--- 流れ ---//
 // 入力
 // ↓
@@ -80,7 +82,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-dvh bg-zinc-50 px-4">
+    <main className="min-h-dvh px-4">
       <div className="mx-auto flex min-h-dvh w-full max-w-md items-start pt-20">
         <div className="w-full">
           {/* タイトル */}
@@ -95,7 +97,7 @@ export default function LoginPage() {
           </div>
 
           {/* カード */}
-          <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-8 shadow-sm">
+          <div className="rounded-2xl border border-white/40 bg-white/75 backdrop-blur-sm px-6 py-8 shadow-[0_12px_40px_rgba(0,0,0,0.10)]">
             {/* エラー */}
             {error && (
               <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

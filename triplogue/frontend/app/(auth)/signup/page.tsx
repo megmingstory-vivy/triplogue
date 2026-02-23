@@ -71,7 +71,7 @@ export default function SignupPage() {
 
   return (
     <main className="min-h-dvh bg-zinc-50 px-4">
-      {/* ログインと同じ“見え方”にするなら、ここも同じ方針に */}
+      {/* ログインと同じ“見え方” */}
       <div className="mx-auto flex min-h-dvh w-full max-w-md items-start pt-20">
         <div className="w-full">
           {/* タイトル */}

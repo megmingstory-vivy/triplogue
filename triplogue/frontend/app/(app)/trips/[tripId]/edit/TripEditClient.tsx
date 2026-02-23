@@ -335,6 +335,13 @@ export default function TripEditClient({
       alert("更新失敗");
     }
   };
+  //----- Pinの削除 -----//
+  const handleDeletePin = async (pinId: string) => {
+    // TODO: API deletePin(pinId) を後で追加
+    setPins((prev) => prev.filter((p) => p.id !== pinId));
+    closeModal();
+    showToast("ピンを削除しました");
+  };
 
   // ===============================
   // 地図用に null を除外
@@ -477,16 +484,32 @@ export default function TripEditClient({
                       {formatPinLabelForCard(pin)}
                     </div>
 
-                    <div className="flex h-[200px] items-center justify-center rounded-sm bg-zinc-100 text-[12px] text-zinc-400">
-                      PHOTO #{pin.id}
+                    <div className="mb-2 text-[12px] text-zinc-500">
+                      {/* 後で day_index / time_bucket に置き換え */}
+                      Day{(pin.day_index ?? 0) + 1} {pin.time_bucket ?? ""}
+                    </div>
+
+                    <div className="h-[200px] overflow-hidden rounded-sm bg-zinc-100">
+                      {pin.photo_url ? (
+                        <img
+                          src={pin.photo_url}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-[12px] text-zinc-400">
+                          写真なし
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-3">
                       <div className="text-[13px] font-medium text-zinc-900">
-                        場所名
+                        {pin.location_name ?? "場所未設定"}
                       </div>
                       <div className="mt-1 text-[13px] text-zinc-600">
-                        ひとこと…
+                        {pin.one_liner ?? "ひとこと未設定"}
                       </div>
                     </div>
                   </button>
@@ -547,6 +570,10 @@ export default function TripEditClient({
           handleSave(modalPinId);
         }}
         onClose={closeModal}
+        onRequestDelete={() => {
+          if (!modalPinId) return;
+          handleDeletePin(modalPinId);
+        }}
       />
 
       {/*--- トースト(最前面に出したいので1番下に置く) ---*/}

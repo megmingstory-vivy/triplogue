@@ -77,7 +77,17 @@ export default function PinTimeAccordion({
       >
         <div className="text-[12px] text-zinc-500">{label}</div>
 
-        <span className="inline-flex items-center rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">
+        <span
+          className="
+    inline-flex items-center justify-center
+    rounded-xl
+    border border-zinc-300
+    bg-zinc-60
+    px-2 py-1
+    text-[11px] text-zinc-700
+    hover:bg-zinc-50
+  "
+        >
           {isOpen ? "閉じる" : "変更"}
         </span>
       </button>
@@ -131,30 +141,33 @@ export default function PinTimeAccordion({
             </label>
           </div>
 
-          <div className="mt-3 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              className="rounded-lg px-3 py-2 text-[13px] text-zinc-600 hover:bg-zinc-100"
-              onClick={() => setIsOpen(false)}
-            >
-              キャンセル
-            </button>
+          <div className="mt-4 flex justify-end gap-2">
+            <div className="w-[100px]">
+              <button
+                type="button"
+                className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100"
+                onClick={() => setIsOpen(false)}
+              >
+                キャンセル
+              </button>
+            </div>
 
-            <button
-              type="button"
-              className="rounded-lg bg-zinc-900 px-3 py-2 text-[13px] font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
-              disabled={!canApply}
-              onClick={() => {
-                //   onClick で time 未入力なら "00:00" を入れてPATCHする
-                const timeForISO =
-                  draftTime && draftTime.length >= 4 ? draftTime : "00:00";
-                const nextISO = toISOFromLocalParts(draftDate, timeForISO);
-                onApply(nextISO);
-                setIsOpen(false);
-              }}
-            >
-              反映
-            </button>
+            <div className="w-[100px]">
+              <button
+                type="button"
+                className="w-full rounded-xl bg-zinc-800 px-4 py-2 text-[13px] font-medium text-white hover:bg-zinc-700 active:bg-zinc-950 disabled:opacity-40"
+                disabled={!canApply}
+                onClick={() => {
+                  const timeForISO =
+                    draftTime && draftTime.length >= 4 ? draftTime : "00:00";
+                  const nextISO = toISOFromLocalParts(draftDate, timeForISO);
+                  onApply(nextISO);
+                  setIsOpen(false);
+                }}
+              >
+                反映
+              </button>
+            </div>
           </div>
         </div>
       </div>

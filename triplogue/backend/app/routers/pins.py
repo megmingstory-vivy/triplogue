@@ -12,8 +12,8 @@ from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.encoders import (
-    jsonable_encoder,  # Supabaseに送る前は必ずJSON化できる形にする
-)
+    jsonable_encoder,
+)  # Supabaseに送る前は必ずJSON化できる形にする
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field
 
@@ -24,7 +24,7 @@ if not SUPABASE_URL:
     raise RuntimeError("SUPABASE_URL is not set in environment")
 
 # 2/16追記:
-PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL}/storage/v1/object/public/photos"
+PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL.rstrip('/')}/storage/v1/object/public/photos"
 
 
 def build_photo_url(key: Optional[str]) -> Optional[str]:

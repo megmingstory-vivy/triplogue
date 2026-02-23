@@ -51,7 +51,7 @@ if not SUPABASE_URL:
 # =========================================================
 # 追加: Public URL組み立て（GET/POSTでも photo_url_w1200 を返すため）
 # =========================================================
-PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL}/storage/v1/object/public/photos"  # 追加
+PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL.rstrip('/')}/storage/v1/object/public/photos"
 
 
 def build_photo_url(key: Optional[str]) -> Optional[str]:  # 追加

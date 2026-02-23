@@ -19,7 +19,7 @@ export default function Button({
 
   const styles =
     variant === "destructive"
-      ? "bg-red-650 text-white px-4 py-3 text-[14px] hover:bg-red-700 active:bg-red-800 active:scale-[0.99] shadow-sm"
+      ? "bg-red-600 text-white px-4 py-3 text-[14px] hover:bg-red-700 active:bg-red-800 active:scale-[0.99] shadow-sm"
       : variant === "primary"
         ? "border border-zinc-300 bg-white px-4 py-3 text-[14px] text-zinc-900 hover:bg-zinc-50 hover:shadow-sm active:bg-zinc-100 active:scale-[0.99]"
         : variant === "outline"

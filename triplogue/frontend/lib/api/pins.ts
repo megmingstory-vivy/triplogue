@@ -185,3 +185,28 @@ export async function createPinByMapClick(params: {
 
   return JSON.parse(text);
 }
+
+// ==============================
+// DELETE（ピンの削除) ★ 詳細はlib\api\pins.tsへ
+// ==============================
+export async function deletePin(pinId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Supabase client not initialized");
+
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("No access token");
+
+  const res = await fetch(`/api/pins/${pinId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok) {
+    // 可能ならエラーボディも読む
+    const text = await res.text().catch(() => "");
+    throw new Error(`Failed to delete pin: ${res.status} ${text}`);
+  }
+}

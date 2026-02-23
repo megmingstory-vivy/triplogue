@@ -34,6 +34,7 @@ import PinsEmptyState from "./_components/PinsEmptyState";
 import { formatPinLabelForCard } from "./_components/pinTimeLabel";
 import TripTitleInlineEditor from "./_components/TripTitleInlineEditor";
 import { useModalQueryParam } from "./_components/useModalQueryParam";
+import { deletePin } from "@/lib/api/pins";
 
 export default function TripEditClient({
   tripId: _tripId,
@@ -335,12 +336,21 @@ export default function TripEditClient({
       alert("更新失敗");
     }
   };
-  //----- Pinの削除 -----//
+  // ===============================
+  // ピンの削除 ★ 詳細はpins.pyへ
+  // ===============================
   const handleDeletePin = async (pinId: string) => {
-    // TODO: API deletePin(pinId) を後で追加
-    setPins((prev) => prev.filter((p) => p.id !== pinId));
-    closeModal();
-    showToast("ピンを削除しました");
+    closeModal(); // 先に閉じる（任意だけどおすすめ）
+    try {
+      await deletePin(pinId);
+      // B案: DBが真実なので取り直す（不採用のA: filterで消す → 速い、体感よい)
+      await fetchPins();
+      showToast("ピンを削除しました");
+    } catch (e) {
+      console.error(e);
+      showToast("ピンの削除に失敗しました");
+      // 失敗時は必要ならモーダルを再オープンしてもいい（今回は省略）
+    }
   };
 
   // ===============================
@@ -570,9 +580,9 @@ export default function TripEditClient({
           handleSave(modalPinId);
         }}
         onClose={closeModal}
-        onRequestDelete={() => {
+        onRequestDelete={async () => {
           if (!modalPinId) return;
-          handleDeletePin(modalPinId);
+          await handleDeletePin(modalPinId);
         }}
       />
 

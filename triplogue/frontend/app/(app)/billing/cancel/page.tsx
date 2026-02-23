@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import Button from "@/components/ui/button";
 import { ChevronLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function BillingCancelPage() {
   const router = useRouter();
@@ -61,7 +61,9 @@ export default function BillingCancelPage() {
           </div>
 
           <div className="px-0 py-5 ">
-            <Button onClick={goPlans}>プランへ戻る</Button>
+            <Button onClick={goPlans} className="w-full">
+              プランへ戻る
+            </Button>
           </div>
         </div>
       </main>

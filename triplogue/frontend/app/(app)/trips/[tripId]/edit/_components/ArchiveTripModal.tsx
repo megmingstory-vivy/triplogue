@@ -32,11 +32,15 @@ export default function ArchiveTripModal({
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" className="px-3 py-2" onClick={onClose}>
+          <Button
+            variant="ghost"
+            className="px-4 py-3 text-[13px]"
+            onClick={onClose}
+          >
             戻る
           </Button>
           <Button
-            className="!w-auto px-4 py-2 text-zinc-800"
+            className="!w-auto px-4 py-3 text-[13px]"
             onClick={onConfirm}
             disabled={disabled}
           >

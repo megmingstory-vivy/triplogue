@@ -68,6 +68,7 @@ export default function PinEditModal({
   onRequestDelete,
 }: Props) {
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   if (!open) return null;
 
@@ -96,6 +97,7 @@ export default function PinEditModal({
 
             <ConfirmDeleteModal
               open={deleteOpen}
+              disabled={deleting}
               onClose={() => setDeleteOpen(false)}
               onConfirm={() => {
                 setDeleteOpen(false);

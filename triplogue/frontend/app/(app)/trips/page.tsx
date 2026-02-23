@@ -78,8 +78,8 @@ export default function TripsPage() {
           // 今は generated_at を暫定的に表示用へ
           started_at: c.generated_at ?? null,
 
-          // まだAPIで返していないなら null
-          thumbnail_url: null,
+          //  APIが返してきた値を使う
+          thumbnail_url: c.thumbnail_url_w1200 ?? null,
 
           // バックエンドの has_updates_since_generated をUI用に
           needs_update: c.has_updates_since_generated,

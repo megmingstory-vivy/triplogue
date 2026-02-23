@@ -2,7 +2,7 @@
 //----- Client CTA -----//
 // ・open state
 // ・モーダル開閉
-// ・confirm処理（Stripe Checkoutへ） ← ★変更
+// ・confirm処理（Stripe Checkoutへ）
 
 "use client";
 
@@ -11,7 +11,7 @@ import Button from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-// ★追加：Checkout開始関数をimport
+// Checkout開始関数をimport
 import { startCheckout } from "@/lib/api/subscription";
 
 type Props = {
@@ -27,11 +27,11 @@ export default function PlansCtaClient({
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
-  // ★追加：二重送信防止 & エラー表示
+  // 二重送信防止 & エラー表示
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ★変更：Confirm押下時は Stripe Checkoutへ遷移する
+  // Confirm押下時は Stripe Checkoutへ遷移する
   const onConfirm = async () => {
     setError(null);
     setOpen(false);
@@ -53,11 +53,15 @@ export default function PlansCtaClient({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} disabled={loading}>
+      <Button
+        onClick={() => setOpen(true)}
+        disabled={loading}
+        className="w-full"
+      >
         {loading ? "準備中..." : ctaLabel}
       </Button>
 
-      <div className="mt-6 text-center">
+      <div className="mt-3 text-center">
         <Button
           variant="ghost"
           onClick={() => router.back()}
@@ -67,13 +71,13 @@ export default function PlansCtaClient({
         </Button>
       </div>
 
-      {/* ★追加：エラー表示（任意） */}
+      {/* エラー表示 */}
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
       <PlansModal
         open={open}
         onClose={() => setOpen(false)}
-        onConfirm={onConfirm} // ← ★ここがStripeに繋がる
+        onConfirm={onConfirm} // ← ここがStripeに繋がる
       />
     </>
   );

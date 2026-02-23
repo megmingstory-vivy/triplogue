@@ -19,7 +19,7 @@ export default function PlansPage() {
         </div>
 
         {/* ここだけ Client */}
-        <div className="mx-auto mt-14 max-w-[320px]">
+        <div className="mx-auto mt-20 max-w-[320px]">
           <PlansCtaClient
             ctaLabel="読む体験を続ける"
             laterLabel="あとで考える"

@@ -74,6 +74,11 @@ export default function TripEditClient({
     setToastVisible(true);
   };
 
+  // =========
+  // ピン地図移動
+  // =========
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+
   //-----------------------
   // pins fetch
   //-----------------------
@@ -402,6 +407,8 @@ export default function TripEditClient({
       {/*----- Map panel -----*/}
       <MapPanel
         pins={mapPins}
+        selectedPinId={selectedPinId}
+        // ① 地図クリック → 新規作成（そのまま）
         onMapClick={async ({ lat, lng }) => {
           try {
             const created = await createPinByMapClick({
@@ -411,9 +418,28 @@ export default function TripEditClient({
             });
 
             setPins((prev) => [...prev, created]);
+
+            // ★追加：作ったピンを中心にしたいなら（任意）
+            if (created?.id) setSelectedPinId(created.id);
           } catch (e) {
             console.error(e);
             alert("ピン保存に失敗しました");
+          }
+        }}
+        // ② マーカードラッグ → 位置更新（追加）
+        onPinDragEnd={async (pinId, { lat, lng }) => {
+          try {
+            await patchPin(pinId, { lat, lng });
+
+            setPins((prev) =>
+              prev.map((p) => (p.id === pinId ? { ...p, lat, lng } : p)),
+            );
+
+            // ★追加：今動かしたピンを選択扱いにして中心にする
+            setSelectedPinId(pinId);
+          } catch (e) {
+            console.error(e);
+            alert("位置の更新に失敗しました");
           }
         }}
       />

@@ -5,7 +5,7 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 // ==============================
-// MOVE（ピンの移動）
+// MOVE（ピンのorder index並び替え移動）
 // ==============================
 export type MoveDirection = "left" | "right";
 // ↑ backendが up/down なら "up" | "down" に変える
@@ -57,12 +57,15 @@ export async function movePin(params: {
 }
 
 // =============================
-// PATCH（編集）
+// PATCH（編集）地図移動もここ
 // =============================
 export type PatchPinInput = {
   location_name?: string | null;
   one_liner?: string | null;
   occurred_at?: string | null;
+  // ★追加：地図位置更新
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export async function patchPin(pinId: string, patch: PatchPinInput) {

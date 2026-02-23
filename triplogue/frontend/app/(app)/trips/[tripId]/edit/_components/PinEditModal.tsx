@@ -41,7 +41,7 @@ type Props = {
 
   onSave: () => void;
   onClose: () => void;
-  onRequestDelete: () => void;
+  onRequestDelete: () => Promise<void>;
 };
 //----------------------//
 //        state         //
@@ -99,9 +99,14 @@ export default function PinEditModal({
               open={deleteOpen}
               disabled={deleting}
               onClose={() => setDeleteOpen(false)}
-              onConfirm={() => {
-                setDeleteOpen(false);
-                onRequestDelete();
+              onConfirm={async () => {
+                setDeleting(true);
+                try {
+                  await onRequestDelete();
+                  setDeleteOpen(false);
+                } finally {
+                  setDeleting(false);
+                }
               }}
             />
             <CloseButton onClick={onClose} label="close modal" />

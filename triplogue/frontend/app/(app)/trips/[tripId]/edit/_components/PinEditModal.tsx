@@ -5,13 +5,19 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
+import { useState } from "react";
 
 import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
 import type { Pin } from "@/lib/api/pins";
+import ConfirmDeleteModal from "./ConfirmDeleteModal";
+import PinActionMenu from "./PinActionMenu";
 import PinTimeAccordion from "./PinTimeAccordion";
 import { formatPinLabelForModal } from "./pinTimeLabel";
 
+//---------------------//
+//        Props        //
+//---------------------//
 type Props = {
   open: boolean;
 
@@ -35,7 +41,11 @@ type Props = {
 
   onSave: () => void;
   onClose: () => void;
+  onRequestDelete: () => void;
 };
+//----------------------//
+//        state         //
+//----------------------//
 
 export default function PinEditModal({
   open,
@@ -55,7 +65,11 @@ export default function PinEditModal({
   onSwapNext,
   onSave,
   onClose,
+  onRequestDelete,
 }: Props) {
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   if (!open) return null;
 
   return (
@@ -70,15 +84,31 @@ export default function PinEditModal({
 
       {/* modal */}
       <div className="absolute left-1/2 top-1/2 w-[92%] max-w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-4 shadow-lg max-h-[85vh] overflow-y-auto">
-        <div className="flex items-start justify-between">
+        <div className="flex items-center justify-between">
           <div className="text-[14px] py-2 font-semibold text-zinc-700">
             ピンの編集
           </div>
-          <CloseButton onClick={onClose} label="close modal" />
+
+          <div className="flex items-center gap-1">
+            <PinActionMenu
+              onEditLocation={() => alert("位置を編集（未実装）")}
+              onDelete={() => setDeleteOpen(true)}
+            />
+
+            <ConfirmDeleteModal
+              open={deleteOpen}
+              disabled={deleting}
+              onClose={() => setDeleteOpen(false)}
+              onConfirm={() => {
+                setDeleteOpen(false);
+                onRequestDelete();
+              }}
+            />
+            <CloseButton onClick={onClose} label="close modal" />
+          </div>
         </div>
 
         <div className="space-y-2">
-          {/* day/time（いまは仮） */}
           {/* day/time */}
           <PinTimeAccordion
             label={formatPinLabelForModal(pin)}
@@ -138,13 +168,13 @@ export default function PinEditModal({
 
           {/* actions */}
           <div className="pt-1 space-y-3">
-            <button
+            {/* <button
               type="button"
               className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
               onClick={() => alert("位置を編集（未実装）")}
             >
               位置を編集
-            </button>
+            </button> */}
 
             {/* 順番を変更（入れ替え） */}
             <div className="pt-2">

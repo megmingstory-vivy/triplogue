@@ -335,6 +335,13 @@ export default function TripEditClient({
       alert("更新失敗");
     }
   };
+  //----- Pinの削除 -----//
+  const handleDeletePin = async (pinId: string) => {
+    // TODO: API deletePin(pinId) を後で追加
+    setPins((prev) => prev.filter((p) => p.id !== pinId));
+    closeModal();
+    showToast("ピンを削除しました");
+  };
 
   // ===============================
   // 地図用に null を除外
@@ -547,6 +554,10 @@ export default function TripEditClient({
           handleSave(modalPinId);
         }}
         onClose={closeModal}
+        onRequestDelete={() => {
+          if (!modalPinId) return;
+          handleDeletePin(modalPinId);
+        }}
       />
 
       {/*--- トースト(最前面に出したいので1番下に置く) ---*/}

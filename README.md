@@ -210,9 +210,7 @@ whsec_xxxxxxxxx
 
 この whsec_ を
 
-triplogue/backend/.env
-
-の
+triplogue/backend/.env の
 
 STRIPE_WEBHOOK_SECRET=
 

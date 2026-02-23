@@ -31,21 +31,29 @@ export default function ArchiveTripModal({
           終了後も、記録は編集できます。
         </div>
 
-        <div className="mt-6 flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            className="px-4 py-3 text-[13px]"
-            onClick={onClose}
-          >
-            戻る
-          </Button>
-          <Button
-            className="!w-auto px-4 py-3 text-[13px]"
-            onClick={onConfirm}
-            disabled={disabled}
-          >
-            終える
-          </Button>
+        <div className="mt-8 flex justify-end gap-2">
+          <div className="w-[160px]">
+            <Button
+              variant="outline"
+              className="w-full rounded-xl px-4 py-3 text-[13px]"
+              onClick={onClose}
+            >
+              戻る
+            </Button>
+          </div>
+
+          <div className="w-[160px]">
+            <Button
+              variant="primary"
+              className="w-full rounded-xl px-4 py-3 text-[13px] 
+                 bg-zinc-800 !text-white 
+                 hover:bg-zinc-700 active:bg-zinc-950"
+              onClick={onConfirm}
+              disabled={disabled}
+            >
+              終える
+            </Button>
+          </div>
         </div>
       </div>
     </div>

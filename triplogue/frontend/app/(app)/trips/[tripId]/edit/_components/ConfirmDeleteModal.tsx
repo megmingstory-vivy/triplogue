@@ -32,22 +32,27 @@ export default function ConfirmDeleteModal({
           {description}
         </div>
 
-        <div className="mt-6 flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            className="px-4 py-3 text-[13px]"
-            onClick={onClose}
-          >
-            キャンセル
-          </Button>
+        <div className="mt-8 flex justify-end gap-2">
+          <div className="w-[160px]">
+            <Button
+              variant="primary"
+              className="w-full rounded-xl px-4 py-3 text-[13px]"
+              onClick={onClose}
+            >
+              キャンセル
+            </Button>
+          </div>
 
-          <Button
-            className="!w-auto px-4 py-3 text-[13px] bg-red/600 text-white hover:bg-red-700"
-            onClick={onConfirm}
-            disabled={disabled}
-          >
-            削除する
-          </Button>
+          <div className="w-[160px]">
+            <Button
+              variant="destructive"
+              className="w-full rounded-xl px-4 py-3 text-[13px]"
+              onClick={onConfirm}
+              disabled={disabled}
+            >
+              削除する
+            </Button>
+          </div>
         </div>
       </div>
     </div>

@@ -213,18 +213,23 @@ function EmptyState({
   isCreating: boolean;
 }) {
   return (
-    <div className="w-full space-y-4">
-      <div className="space-y-2 text-center">
-        <div className="text-[15px] font-semibold text-zinc-900">
+    <div className="w-full max-w-[420px] text-center">
+      <div className="space-y-2">
+        <div className="text-[16px] font-semibold text-zinc-900">
           進行中の旅がありません
         </div>
-        <p className="text-[13px] text-zinc-500">
+        <p className="mx-auto max-w-[280px] text-[14px] text-zinc-500">
           新しい旅をはじめると、記録ができます
         </p>
       </div>
 
-      <div className="mx-auto max-w-[420px]">
-        <Button type="button" onClick={onStartTrip} disabled={isCreating}>
+      <div className="mt-20">
+        <Button
+          type="button"
+          onClick={onStartTrip}
+          disabled={isCreating}
+          className="rounded-full px-10 py-3 text-[14px]"
+        >
           <span className="inline-flex items-center justify-center gap-2">
             <Plus className="h-4 w-4" />
             {isCreating ? "作成中…" : "新しい旅をはじめる"}

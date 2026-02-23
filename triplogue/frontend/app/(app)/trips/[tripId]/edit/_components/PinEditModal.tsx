@@ -168,13 +168,13 @@ export default function PinEditModal({
 
           {/* actions */}
           <div className="pt-1 space-y-3">
-            <button
+            {/* <button
               type="button"
               className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
               onClick={() => alert("位置を編集（未実装）")}
             >
               位置を編集
-            </button>
+            </button> */}
 
             {/* 順番を変更（入れ替え） */}
             <div className="pt-2">

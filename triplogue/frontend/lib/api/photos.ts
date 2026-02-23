@@ -29,7 +29,7 @@ type ImportResponse = {
 
 export async function importPhotosToPins(
   tripId: string,
-  photos: UploadedPhoto[],
+  photos: UploadedPhotoWithPath[],
   oneLiner?: string,
   fallbackLat?: number,
   fallbackLng?: number,
@@ -47,7 +47,7 @@ export async function importPhotosToPins(
       .filter((p) => !!p.public_url)
       .map((p) => ({
         public_url: p.public_url,
-        storage_path: (p as any).storage_path ?? null, // UploadedPhotoにある想定
+        storage_path: p.storage_path ?? null, // UploadedPhotoにある想定
       })),
     one_liner: oneLiner ?? null,
     fallback_lat: fallbackLat ?? null,

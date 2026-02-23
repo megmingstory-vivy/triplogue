@@ -22,14 +22,13 @@ export default function PinActionMenu({ onEditLocation, onDelete }: Props) {
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number }>({
     top: 0,
     left: 0,
   });
 
-  // Portal先（document）が使えるようになってから描画
-  useEffect(() => setMounted(true), []);
+  // DOMが使えるか（SSR中は false）
+  const canUseDOM = typeof document !== "undefined";
 
   // 開いた時にボタン位置からメニュー座標を計算
   useLayoutEffect(() => {
@@ -80,7 +79,7 @@ export default function PinActionMenu({ onEditLocation, onDelete }: Props) {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onEsc);
     };
-  }, [open]);
+  }, [open, canUseDOM]);
 
   const menu = (
     <div
@@ -130,7 +129,7 @@ export default function PinActionMenu({ onEditLocation, onDelete }: Props) {
         <MoreVertical size={18} />
       </button>
 
-      {mounted && open ? createPortal(menu, document.body) : null}
+      {canUseDOM && open ? createPortal(menu, document.body) : null}
     </>
   );
 }

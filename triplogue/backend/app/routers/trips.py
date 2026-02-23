@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -62,6 +63,20 @@ def current_user_id(
     return get_user_id_from_bearer(authorization)
 
 
+# ==== 2/22追記旅一覧サムネ用 ====
+SUPABASE_URL = os.environ.get("SUPABASE_URL")
+if not SUPABASE_URL:
+    raise RuntimeError("SUPABASE_URL is not set in environment")
+
+PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL}/storage/v1/object/public/photos"
+
+
+def build_photo_url(key: Optional[str]) -> Optional[str]:
+    if not key:
+        return None
+    return f"{PHOTOS_PUBLIC_BASE}/{key.lstrip('/')}"
+
+
 # ===== レスポンス用の型 =====
 class TripCard(BaseModel):
     id: str
@@ -73,6 +88,8 @@ class TripCard(BaseModel):
     badge: Optional[str] = None
     cta: Optional[str] = None
     is_locked: bool
+    # 追加: 旅一覧サムネ（w1200）
+    thumbnail_url_w1200: Optional[str] = None
 
 
 class TripsListResponse(BaseModel):
@@ -273,6 +290,24 @@ def list_trips(user_id: str = Depends(current_user_id)):
         )
         is_locked = not (r.get("is_free_readable", False) or sub_active)
 
+        # 2/22追記--- サムネ取得（w1200） ---
+        # 写真があるpinだけから、trip内の並び順ルールに沿って先頭1件を拾う
+        thumb_res = (
+            sb.table("pins")
+            .select("photo_key_w1200, order_index, occurred_at, created_at")
+            .eq("trip_id", r["id"])
+            .not_.is_("photo_key_w1200", "null")
+            .order("order_index", desc=False)
+            .order("occurred_at", desc=False)
+            .order("created_at", desc=False)
+            .limit(1)
+            .execute()
+        )
+        thumb_pin = (thumb_res.data or [None])[0]
+        thumbnail_url_w1200 = (
+            build_photo_url(thumb_pin.get("photo_key_w1200")) if thumb_pin else None
+        )
+
         trips.append(
             TripCard(
                 id=r["id"],
@@ -284,6 +319,7 @@ def list_trips(user_id: str = Depends(current_user_id)):
                 badge=badge,
                 cta=cta,
                 is_locked=is_locked,
+                thumbnail_url_w1200=thumbnail_url_w1200,  # 2/22追加
             )
         )
 

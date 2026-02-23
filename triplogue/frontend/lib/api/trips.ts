@@ -16,6 +16,8 @@ export type TripCard = {
   badge?: string | null;
   cta?: string | null;
   is_locked: boolean;
+  // ★ これ追加
+  thumbnail_url_w1200?: string | null;
 };
 
 // 一覧API用

@@ -187,7 +187,7 @@ export default function PinBottomSheet({
             type="button"
             onClick={handleSave}
             disabled={status !== "ready"}
-            // className="rounded-lg"
+            className="w-full"
             // Buttonがrounded-fullなので上書き
           >
             {status === "saving" ? "保存中…" : "保存する"}

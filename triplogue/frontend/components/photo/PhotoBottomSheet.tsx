@@ -177,6 +177,7 @@ export default function PhotoBottomSheet({ open, onClose, onSubmit }: Props) {
             type="button"
             onClick={handleSubmit}
             disabled={!file || saving}
+            className="w-full"
           >
             {saving ? "取り込み中…" : "取り込む"}
           </Button>

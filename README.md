@@ -200,6 +200,18 @@ stripe listen --forward-to localhost:8000/api/stripe/webhook
 1️⃣ stripe listen は毎回起動が必要
 
 止めるとWebhookは来ません。
+成功すると：
+
+Ready! Your webhook signing secret is:
+whsec_xxxxxxxxx
+
+この whsec_ を
+
+triplogue/backend/.env の
+
+STRIPE_WEBHOOK_SECRET=
+
+に入れます。
 
 2️⃣ チーム全員が自分のPCで listen を起動する
 

@@ -5,7 +5,7 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 // ==============================
-// MOVE（ピンの移動）
+// MOVE（ピンのorder index並び替え移動）
 // ==============================
 export type MoveDirection = "left" | "right";
 // ↑ backendが up/down なら "up" | "down" に変える
@@ -57,11 +57,15 @@ export async function movePin(params: {
 }
 
 // =============================
-// PATCH（ひとことの編集）
+// PATCH（編集）地図移動もここ
 // =============================
 export type PatchPinInput = {
   location_name?: string | null;
   one_liner?: string | null;
+  occurred_at?: string | null;
+  // ★追加：地図位置更新
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export async function patchPin(pinId: string, patch: PatchPinInput) {
@@ -85,7 +89,7 @@ export async function patchPin(pinId: string, patch: PatchPinInput) {
   if (!res.ok) {
     throw new Error(`patchPin failed: ${res.status} ${text}`);
   }
-
+  if (!text) return null; // 204対策
   return JSON.parse(text);
 }
 
@@ -129,4 +133,83 @@ export async function getPins(tripId: string): Promise<Pin[]> {
   if (!res.ok) throw new Error(`getPins failed: ${res.status} ${text}`);
 
   return JSON.parse(text) as Pin[];
+}
+
+// ------------------------------
+// create pin (map click用)
+// ------------------------------
+// 地図でPOST を呼ぶ関数
+export async function createPinByMapClick(params: {
+  tripId: string;
+  lat: number;
+  lng: number;
+  one_liner?: string;
+}) {
+  const { tripId, lat, lng, one_liner = null } = params;
+
+  if (!tripId || tripId === "undefined") {
+    throw new Error("Invalid tripId");
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase client not initialized");
+  }
+
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new Error("No access_token");
+  }
+
+  const res = await fetch(`/api/trips/${tripId}/pins`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      one_liner,
+      location_name: null,
+      lat,
+      lng,
+      photo_url: null,
+    }),
+  });
+
+  const text = await res.text();
+
+  if (!res.ok) {
+    console.error("POST pins failed:", res.status, text);
+    throw new Error(`HTTP ${res.status}: ${text}`);
+  }
+
+  return JSON.parse(text);
+}
+
+// ==============================
+// DELETE（ピンの削除) ★ 詳細はlib\api\pins.tsへ
+// ==============================
+export async function deletePin(pinId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error("Supabase client not initialized");
+
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("No access token");
+
+  const res = await fetch(`/api/pins/${pinId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok) {
+    // 可能ならエラーボディも読む
+    const text = await res.text().catch(() => "");
+    throw new Error(`Failed to delete pin: ${res.status} ${text}`);
+  }
 }

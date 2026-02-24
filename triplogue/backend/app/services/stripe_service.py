@@ -33,7 +33,7 @@ def create_subscription_checkout_session(
     init_stripe()
 
     price_id = _require_env("STRIPE_PRICE_ID")
-    frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+    frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 
     # 既存customerがなければ作成
     if not customer_id:

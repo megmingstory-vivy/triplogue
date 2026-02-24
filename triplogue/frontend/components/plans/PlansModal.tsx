@@ -3,8 +3,8 @@
 
 "use client";
 
-import { useEffect } from "react";
 import Button from "@/components/ui/button";
+import { useEffect } from "react";
 
 type Props = {
   open: boolean;
@@ -73,7 +73,9 @@ export default function PlansModal({
             </div>
 
             <div className="mt-6 space-y-3">
-              <Button onClick={onConfirm}>読む体験を続ける</Button>
+              <Button onClick={onConfirm} className="w-full">
+                読む体験を続ける
+              </Button>
 
               <Button variant="ghost" onClick={onClose}>
                 あとで考える

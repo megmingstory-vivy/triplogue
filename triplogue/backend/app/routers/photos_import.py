@@ -111,13 +111,36 @@ class PhotosImportResponse(BaseModel):
 # --- EXIF Helpers ---
 def _exif_get(img: Image.Image) -> dict:
     try:
+        # 1) まず通常ルート
         exif = img.getexif()
+
+        # 2) HEIC/一部形式で getexif() が空になることがあるので、生bytesがあればロードし直す
+        if (not exif or len(exif) == 0) and isinstance(
+            img.info.get("exif"), (bytes, bytearray)
+        ):
+            try:
+                ex = Image.Exif()
+                ex.load(img.info["exif"])
+                exif = ex
+            except Exception:
+                pass
+
         if not exif:
             return {}
+
         named = {}
         for k, v in exif.items():
             name = ExifTags.TAGS.get(k, k)
             named[name] = v
+
+        # 3) GPS IFD を明示的に拾う（HEICでitemsに出ないことがある）
+        try:
+            gps_ifd = exif.get_ifd(34853)  # 34853 = GPSInfo
+            if gps_ifd:
+                named["GPSInfo"] = gps_ifd
+        except Exception:
+            pass
+
         return named
     except Exception:
         return {}
@@ -323,10 +346,15 @@ async def import_photos(
             occurred_at = _parse_datetime_original(exif)
             lat, lng = _parse_gps(exif)
 
-            # EXIF GPSがないときだけ fallback を使う
-            if lat is None and lng is None:
-                lat = body.fallback_lat
-                lng = body.fallback_lng
+            # EXIFのGPSが“両方揃ってない”時だけ fallback（現在地）を使う
+            # 片方だけ取れた中途半端な座標をDBに入れない
+            if lat is None or lng is None:
+                if body.fallback_lat is not None and body.fallback_lng is not None:
+                    lat = body.fallback_lat
+                    lng = body.fallback_lng
+                else:
+                    lat = None
+                    lng = None
 
             # 5) Metadata 計算
             day_index = None

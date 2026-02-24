@@ -1,3 +1,4 @@
+// components\trips\TripListCard.tsx
 "use client";
 
 import { ChevronRight } from "lucide-react";

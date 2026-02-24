@@ -1,3 +1,4 @@
+# backend\app\services\trip_service.py
 # ここの責務
 # ・DBから trip / pins を取ってくる
 # ・pins を 確定順に並べる（order_index → occurred_at → created_at）
@@ -8,27 +9,25 @@ from app.services.llm.generate_service import generate_trip_text
 
 
 def build_llm_payload(trip: dict, pins: list[dict]) -> dict:
-    placed = []
-    has_unplaced = False
+    placed: list[dict] = []
+    unplaced: list[dict] = []
 
     # DBから取った pins をループ
     for p in pins:
         day_index = p.get("day_index")
         time_bucket = p.get("time_bucket")
-        one_liner = p.get("one_liner")
+        one_liner = (p.get("one_liner") or "").strip()
+
+        item = {
+            "day_index": day_index,
+            "time_bucket": time_bucket,
+            "one_liner": one_liner if one_liner else None,
+        }
 
         if day_index is None or time_bucket is None:
-            has_unplaced = True
-            continue
-
-        # ピンの実データをLLMに渡す
-        placed.append(
-            {
-                "day_index": day_index,
-                "time_bucket": time_bucket,
-                "one_liner": one_liner,
-            }
-        )
+            unplaced.append(item)
+        else:
+            placed.append(item)
 
     return {
         "trip": {
@@ -36,7 +35,8 @@ def build_llm_payload(trip: dict, pins: list[dict]) -> dict:
             "generated_text_exists": trip.get("generated_text") is not None,
         },
         "pins": placed,
-        "has_unplaced_photos": has_unplaced,
+        "unplaced_pins": unplaced,
+        "has_unplaced_photos": len(unplaced) > 0,
     }
 
 

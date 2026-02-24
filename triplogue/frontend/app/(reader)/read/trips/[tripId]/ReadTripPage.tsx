@@ -318,7 +318,12 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
 
               {status === "archived" ? (
                 isOnline ? (
-                  <Button variant="primary" className="mt-6 px-6 py-2">
+                  <Button
+                    variant="primary"
+                    className="mt-6 px-6 py-2"
+                    onClick={() => setGenModalOpen(true)}
+                    disabled={!canUpdate}
+                  >
                     まとめる
                   </Button>
                 ) : (

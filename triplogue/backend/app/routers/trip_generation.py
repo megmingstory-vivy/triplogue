@@ -1,3 +1,4 @@
+# backend\app\routers\trip_generation.py
 import traceback
 from datetime import datetime, timezone
 
@@ -362,10 +363,13 @@ def generate_trip(
     try:
         pins_res = (
             sb.table("pins")
-            .select("day_index,time_bucket,one_liner")
+            .select(
+                "order_index,occurred_at,created_at,day_index,time_bucket,one_liner,location_name,photo_url"
+            )
             .eq("trip_id", trip_id)
-            .order("day_index", desc=False)
-            .order("time_bucket", desc=False)
+            .order("order_index", desc=False, nullsfirst=False)
+            .order("occurred_at", desc=False, nullsfirst=False)
+            .order("created_at", desc=False, nullsfirst=False)
             .execute()
         )
     except Exception:

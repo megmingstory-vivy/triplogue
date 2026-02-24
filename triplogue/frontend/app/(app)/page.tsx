@@ -228,7 +228,7 @@ function EmptyState({
           type="button"
           onClick={onStartTrip}
           disabled={isCreating}
-          className="rounded-full px-10 py-3 text-[14px]"
+          className="w-full rounded-full px-10 py-3 text-[14px]"
         >
           <span className="inline-flex items-center justify-center gap-2">
             <Plus className="h-4 w-4" />

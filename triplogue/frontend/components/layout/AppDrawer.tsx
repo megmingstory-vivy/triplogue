@@ -1,8 +1,8 @@
 "use client";
 
+import { CreditCard, List, LogOut, NotebookPen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NotebookPen, List, CreditCard, LogOut } from "lucide-react";
 import CloseButton from "../ui/CloseButton";
 
 type Props = {
@@ -73,7 +73,9 @@ export default function AppDrawer({ open, onClose, onLogout }: Props) {
       >
         {/* ヘッダー */}
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <div className="text-sm font-semibold">Triplogue</div>
+          <div className="text-[17px] text-[#4A443B] font-jenson font-light tracking-[0.03em]">
+            Triplogue
+          </div>
           <CloseButton onClick={onClose} label="close" />
         </div>
 

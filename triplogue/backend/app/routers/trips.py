@@ -68,7 +68,7 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL")
 if not SUPABASE_URL:
     raise RuntimeError("SUPABASE_URL is not set in environment")
 
-PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL}/storage/v1/object/public/photos"
+PHOTOS_PUBLIC_BASE = f"{SUPABASE_URL.rstrip('/')}/storage/v1/object/public/photos"
 
 
 def build_photo_url(key: Optional[str]) -> Optional[str]:

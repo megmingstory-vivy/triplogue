@@ -21,7 +21,8 @@ def _photos_public_base() -> str:
     supabase_url = os.environ.get("SUPABASE_URL")
     if not supabase_url:
         raise RuntimeError("SUPABASE_URL is not set")
-    return f"{supabase_url}/storage/v1/object/public/photos"
+
+    return f"{supabase_url.rstrip('/')}/storage/v1/object/public/photos"
 
 
 # ------------------

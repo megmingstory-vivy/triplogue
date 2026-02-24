@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 
 export async function middleware(req: NextRequest) {
   const res = NextResponse.next();
@@ -17,7 +17,7 @@ export async function middleware(req: NextRequest) {
           });
         },
       },
-    }
+    },
   );
 
   const {
@@ -26,18 +26,27 @@ export async function middleware(req: NextRequest) {
 
   const pathname = req.nextUrl.pathname;
 
-  const isProtected = pathname.startsWith("/trips") || pathname.startsWith("/read");
+  const publicPaths = ["/login", "/signup", "/welcome"];
 
-  if (!user && isProtected) {
+  const isPublic = publicPaths.some((path) => pathname.startsWith(path));
+
+  if (!user && !isPublic) {
     const url = req.nextUrl.clone();
-    url.pathname = "/auth/login";
-    url.searchParams.set("redirectTo", pathname);
+    url.pathname = "/login";
+    url.searchParams.set(
+      "redirectTo",
+      req.nextUrl.pathname + req.nextUrl.search,
+    );
     return NextResponse.redirect(url);
   }
-
   return res;
 }
-
 export const config = {
-  matcher: ["/trips/:path*", "/read/:path*"],
+  matcher: [
+    "/",
+    "/trips/:path*",
+    "/billing/:path*",
+    "/plans/:path*",
+    "/read/:path*",
+  ],
 };

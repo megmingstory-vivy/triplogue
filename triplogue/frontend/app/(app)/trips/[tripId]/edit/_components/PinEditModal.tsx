@@ -109,7 +109,7 @@ export default function PinEditModal({
                 }
               }}
             />
-            <CloseButton onClick={onClose} label="close modal" />
+            <CloseButton onClick={onClose} />
           </div>
         </div>
 
@@ -173,14 +173,21 @@ export default function PinEditModal({
 
           {/* actions */}
           <div className="pt-1 space-y-3">
-            {/* <button
-              type="button"
-              className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-[13px] text-zinc-700 hover:bg-zinc-50"
-              onClick={() => alert("位置を編集（未実装）")}
-            >
-              位置を編集
-            </button> */}
+            {/* save */}
+            <div className="pt-2">
+              <Button
+                type="button"
+                className="w-full rounded-2xl"
+                onClick={onSave}
+                disabled={pinId == null}
+              >
+                保存
+              </Button>
 
+              <p className="mt-2 text-center text-[11px] text-zinc-400">
+                ここでの編集は、文章生成の素材になります
+              </p>
+            </div>
             {/* 順番を変更（入れ替え） */}
             <div className="pt-2">
               <div className="grid grid-cols-3 items-center gap-2">
@@ -213,22 +220,6 @@ export default function PinEditModal({
                 順番を入れ替え
               </div>
             </div>
-          </div>
-
-          {/* save */}
-          <div className="pt-2">
-            <Button
-              type="button"
-              className="w-full rounded-2xl"
-              onClick={onSave}
-              disabled={pinId == null}
-            >
-              保存
-            </Button>
-
-            <p className="mt-2 text-center text-[11px] text-zinc-400">
-              ここでの編集は、文章生成の素材になります
-            </p>
           </div>
         </div>
       </div>

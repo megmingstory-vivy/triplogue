@@ -8,7 +8,7 @@
 
 "use client";
 
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -547,44 +547,88 @@ export default function TripEditClient({
                   <button
                     type="button"
                     onClick={() => {
-                      // カルーセルでカードを開いた時も「地図の選択」を同期
                       setSelectedPinId(String(pin.id));
                       openModal(String(pin.id));
                     }}
-                    className="mx-auto block w-full max-w-[620px] rounded-xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
+                    className={[
+                      "mx-auto block w-full max-w-[620px] text-left",
+                      "overflow-hidden rounded-xl border border-zinc-200 bg-white",
+                      "shadow-[0_10px_28px_rgba(0,0,0,0.06)]",
+                      "hover:border-zinc-300",
+                    ].join(" ")}
                   >
-                    {/* 日時編集 */}
-                    <div className="mb-2 h-4 text-[12px] leading-4 text-zinc-500">
-                      {formatPinLabelForCard(pin)}
-                    </div>
-
-                    <div className="mb-2 text-[12px] text-zinc-500">
-                      {/* 後で day_index / time_bucket に置き換え */}
-                      Day{(pin.day_index ?? 0) + 1} {pin.time_bucket ?? ""}
-                    </div>
-
-                    <div className="h-[200px] overflow-hidden rounded-sm bg-zinc-100">
-                      {pin.photo_url ? (
-                        <img
-                          src={pin.photo_url}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-[12px] text-zinc-400">
-                          写真なし
+                    {/* meta */}
+                    <div className="px-4 pt-4">
+                      <div className="min-h-[10px]">
+                        {" "}
+                        {/* 12px ×2行 + 行間ぶん。調整OK */}
+                        <div className="text-[12px] leading-3 text-zinc-400">
+                          {formatPinLabelForCard(pin) ?? "\u00A0"}
                         </div>
-                      )}
+                        {/* <div className="mt-1 text-[12px] leading-4 text-zinc-400">
+                          {pin.day_index != null || pin.time_bucket
+                            ? `Day${(pin.day_index ?? 0) + 1} ${pin.time_bucket ?? ""}`.trim()
+                            : "\u00A0"}
+                        </div> */}
+                      </div>
                     </div>
 
-                    <div className="mt-3">
-                      <div className="text-[13px] font-medium text-zinc-900">
-                        {pin.location_name ?? "場所未設定"}
+                    {/* photo  */}
+                    <div className="mt-3 w-full">
+                      <div className="relative w-full aspect-[16/9] bg-zinc-100">
+                        {pin.photo_url ? (
+                          <img
+                            src={pin.photo_url}
+                            alt=""
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-[12px] text-zinc-400">
+                            写真なし
+                          </div>
+                        )}
                       </div>
-                      <div className="mt-1 text-[13px] text-zinc-600">
-                        {pin.one_liner ?? "ひとこと未設定"}
-                      </div>
+                    </div>
+
+                    {/* content */}
+                    <div className="px-4 pb-4 pt-4">
+                      {(() => {
+                        const locationText = pin.location_name?.trim();
+                        const oneLinerText = pin.one_liner?.trim();
+
+                        return (
+                          <>
+                            <div className="text-[14px] font-semibold text-zinc-900">
+                              {locationText ? (
+                                locationText
+                              ) : (
+                                <span className="font-medium text-zinc-400">
+                                  場所を追加
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="mt-1 text-[13px] text-zinc-600">
+                              {oneLinerText ? (
+                                oneLinerText
+                              ) : (
+                                <span className="text-zinc-400">
+                                  ひとことを追加
+                                </span>
+                              )}
+                            </div>
+
+                            {/* 一覧と同じ“下段の行” */}
+                            <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
+                              <span className="text-[13px] text-zinc-500">
+                                編集する
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-zinc-300" />
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   </button>
                 </div>

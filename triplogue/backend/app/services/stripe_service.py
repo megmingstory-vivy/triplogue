@@ -1,9 +1,10 @@
+# backend/app/services/stripe_service.py
+
 import os
 
 import stripe
 
 
-# 環境変数の確認コード
 def _require_env(name: str) -> str:
     v = os.environ.get(name)
     if not v:
@@ -11,24 +12,30 @@ def _require_env(name: str) -> str:
     return v
 
 
-# Stripe初期化
 def init_stripe() -> None:
     stripe.api_key = _require_env("STRIPE_SECRET_KEY")
 
 
-# メイン関数
 def create_subscription_checkout_session(
     *,
-    user_id: str,  # user_id	SupabaseのユーザーID
-    user_email: str | None,  # user_email	Stripe顧客作る時に使う
-    customer_id: str | None,  # customer_id	既存顧客がいれば再利用
+    user_id: str,
+    user_email: str | None,
+    customer_id: str | None,
 ) -> dict:
+    """
+    Stripe Checkout Session（subscriptionモード）を作成する。
+
+    重要：
+    - metadata に user_id を入れる
+    - subscription_data.metadata にも user_id を入れる（←超重要）
+    """
+
     init_stripe()
 
     price_id = _require_env("STRIPE_PRICE_ID")
     frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
 
-    # customerが無いならStripe側で作る（戻り値でcustomer_idを返す）
+    # 既存customerがなければ作成
     if not customer_id:
         customer = stripe.Customer.create(
             email=user_email,
@@ -39,11 +46,22 @@ def create_subscription_checkout_session(
     session = stripe.checkout.Session.create(
         mode="subscription",
         customer=customer_id,
-        line_items=[{"price": price_id, "quantity": 1}],
+        line_items=[
+            {
+                "price": price_id,
+                "quantity": 1,
+            }
+        ],
         success_url=f"{frontend_url}/billing/success?session_id={{CHECKOUT_SESSION_ID}}",
         cancel_url=f"{frontend_url}/billing/cancel",
-        metadata={"user_id": user_id},
+        metadata={"user_id": user_id},  # checkout.session.completed で使う
         client_reference_id=user_id,
+        # ✅ ここが最重要（subscriptionイベントでもuser_idを取れるようにする）
+        subscription_data={
+            "metadata": {
+                "user_id": user_id,
+            }
+        },
     )
 
     return {

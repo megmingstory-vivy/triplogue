@@ -12,9 +12,10 @@
 "use client";
 
 import GenerateConfirmModal from "@/components/trips/GenerateConfirmModal";
+import BackButton from "@/components/ui/BackButton";
 import Button from "@/components/ui/button";
 import { generateTrip, readTrip, regenerateTrip } from "@/lib/api/llm";
-import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { RefreshCcw } from "lucide-react";
 import { useRouter } from "next/navigation"; // test用
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -255,14 +256,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       {/* Header */}
       <header className="sticky top-0 z-10 border-b border-zinc-200/60 bg-white/70 backdrop-blur">
         <div className="mx-auto flex h-12 max-w-[640px] items-center px-4 sm:px-6">
-          <button
-            type="button"
-            aria-label="戻る"
-            onClick={() => router.push("/trips")}
-            className="rounded-md px-2 py-1 text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
-          >
-            <ArrowLeft className="w-4 h-4 opacity-70" />
-          </button>
+          <BackButton onClick={() => router.push("/trips")} />
         </div>
       </header>
 

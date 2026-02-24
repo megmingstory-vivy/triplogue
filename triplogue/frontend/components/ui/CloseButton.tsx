@@ -1,35 +1,10 @@
 // <CloseButton onClick={onClose}  label="close"/>
-
-"use client";
-
+import IconButton from "@/components/ui/IconButton";
 import { X } from "lucide-react";
-import React from "react";
+import type { ComponentProps } from "react";
 
-type Props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  size?: number;
-  label?: string;
-};
+type Props = Omit<ComponentProps<typeof IconButton>, "icon" | "label">;
 
-export default function CloseButton({
-  size = 18,
-  label = "Close",
-  className = "",
-  ...props
-}: Props) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className={[
-        "rounded-md p-2 text-zinc-500",
-        "hover:bg-zinc-100 hover:text-zinc-800",
-        "transition",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300",
-        className,
-      ].join(" ")}
-      {...props}
-    >
-      <X size={size} />
-    </button>
-  );
+export default function CloseButton(props: Props) {
+  return <IconButton icon={X} label="Close" {...props} />;
 }

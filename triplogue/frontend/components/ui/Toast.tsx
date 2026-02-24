@@ -1,49 +1,57 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 type Props = {
-  message: string; // 1.表示する文字
-  visible: boolean; // 2.表示するかどうか
-  onClose: () => void; // 3.閉じるための関数（外からもらう）
-  duration?: number; // 4.オプション
+  message: string;
+  visible: boolean;
+  onClose: () => void;
+  duration?: number;
 };
 
 export default function Toast({
   message,
   visible,
   onClose,
-  duration = 1800,
+  duration = 2000,
 }: Props) {
+  const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
-    if (!visible) return; // visible が falseなら何もしない
+    if (visible) setMounted(true);
+  }, [visible]);
 
-    const timer = setTimeout(() => {
-      onClose();
-    }, duration); // duration ミリ秒後に onClose を実行する
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(onClose, duration);
+    return () => clearTimeout(t);
+  }, [visible, duration, onClose]);
 
-    return () => clearTimeout(timer); // メモリリーク対策
-  }, [visible, duration, onClose]); // この3つのどれかが変わったら effect を再実行
+  useEffect(() => {
+    if (visible) return;
+    const t = setTimeout(() => setMounted(false), 220);
+    return () => clearTimeout(t);
+  }, [visible]);
 
-  if (!visible) return null; // null を返すと、何も描画しない
+  if (!mounted) return null;
 
   return (
-    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100]">
+    <div className="z-100 pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+18px)] left-1/2 z-[100] -translate-x-1/2 px-4">
       <div
-        className="
-          w-fit
-          max-w-[90vw]
-          min-w-[260px]
-          rounded-2xl
-          border border-gray-300
-          bg-white
-          px-6 py-3
-          text-[14px] font-medium
-          text-gray-800
-          text-center
-          whitespace-nowrap
-          shadow-[0_4px_12px_rgba(0,0,0,0.06)]
-        "
+        className={[
+          "pointer-events-auto",
+          "w-fit max-w-[92vw]",
+          "rounded-xl",
+          "bg-white/92",
+          "px-5 py-3",
+          "text-center text-[13px] font-medium tracking-[0.01em] text-zinc-700",
+          "shadow-[0_6px_18px_rgba(0,0,0,0.08)]",
+          "transition-all duration-200 ease-out",
+          visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-1",
+        ].join(" ")}
+        role="status"
+        aria-live="polite"
+        onClick={onClose}
       >
         {message}
       </div>

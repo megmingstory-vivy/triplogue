@@ -8,7 +8,7 @@
 
 "use client";
 
-import { ChevronLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -24,9 +24,11 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 
 import PhotoImportOverlay from "@/components/photo/PhotoImportOverlay";
 import { usePhotoImportFlow } from "@/components/photo/usePhotoImportFlow";
+import BackButton from "@/components/ui/BackButton";
 import Button from "@/components/ui/button";
 import Toast from "@/components/ui/Toast";
 
+import { deletePin } from "@/lib/api/pins";
 import ArchiveTripModal from "./_components/ArchiveTripModal";
 import MapPanel from "./_components/MapPanel";
 import PinEditModal from "./_components/PinEditModal";
@@ -34,7 +36,6 @@ import PinsEmptyState from "./_components/PinsEmptyState";
 import { formatPinLabelForCard } from "./_components/pinTimeLabel";
 import TripTitleInlineEditor from "./_components/TripTitleInlineEditor";
 import { useModalQueryParam } from "./_components/useModalQueryParam";
-import { deletePin } from "@/lib/api/pins";
 
 export default function TripEditClient({
   tripId: _tripId,
@@ -396,14 +397,12 @@ export default function TripEditClient({
       {/*----- Header -----*/}
       <header className="py-3">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <BackButton
             onClick={handleBack}
             aria-label="前の画面に戻る"
-            className="-ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
+            // size={20}
+            // className="-ml-2 h-9 w-9"
+          />
 
           <div className="min-w-0 flex-1">
             <TripTitleInlineEditor

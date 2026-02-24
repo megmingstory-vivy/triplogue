@@ -1,3 +1,4 @@
+// components\trips\TripListCard.tsx
 "use client";
 
 import Image from "next/image";

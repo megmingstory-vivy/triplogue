@@ -97,4 +97,10 @@ def build_feedback_developer_message(violations: list[str]) -> str:
 - 「始まる」「旅の始まり」などの表現は禁止。
 - one_linerが動詞を含まない名詞句の場合、文末は「〜した。」など事実の範囲で補ってよい。
 
+# 素材の扱い（最重要）
+- 入力JSONの pins / unplaced_pins にある one_liner は「素材の原文」であり、省略せず可能な限りそのまま出力に含める。
+- one_liner が null/空のものは出力しない。
+- pins の one_liner は、day_index と time_bucket のまとまりの中で自然な日本語の文章として含める（推測や意味付けは禁止）。
+- unplaced_pins の one_liner は本文に混ぜない。出力の末尾に FIXED_UNPLACED_SENTENCE を1回だけ置き、その直後に「メモ：<one_liner>」の行を並べる（箇条書き記号 '-', '・' などは禁止）。
+
 """

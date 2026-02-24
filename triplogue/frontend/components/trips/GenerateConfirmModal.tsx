@@ -1,3 +1,4 @@
+// components\trips\GenerateConfirmModal.tsx
 "use client";
 
 type Props = {

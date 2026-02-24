@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import Any, List, Optional, Tuple
 
@@ -14,7 +14,7 @@ from PIL import ExifTags, Image
 from pillow_heif import register_heif_opener
 from pydantic import BaseModel, Field
 
-# --- ここ追加2/22 ---
+# --- ここ追加 2/22 ---
 
 
 def _photos_public_base() -> str:
@@ -91,8 +91,8 @@ class PhotoImportItem(BaseModel):
 class PhotosImportRequest(BaseModel):
     photos: List[PhotoImportItem]
     one_liner: Optional[str] = None
-    fallback_lat: Optional[float] = None  # 追加(写真にEXIFない場合、現在地を取得)
-    fallback_lng: Optional[float] = None  # 追加
+    fallback_lat: Optional[float] = None  # 写真にEXIFない場合、現在地を取得
+    fallback_lng: Optional[float] = None
 
 
 class FailedItem(BaseModel):
@@ -123,15 +123,135 @@ def _exif_get(img: Image.Image) -> dict:
         return {}
 
 
-def _parse_datetime_original(exif: dict) -> Optional[datetime]:
-    v = exif.get("DateTimeOriginal") or exif.get("DateTime")
-    if not v:
+def _as_str(v) -> Optional[str]:
+    if v is None:
         return None
     try:
-        dt = datetime.strptime(str(v).strip(), "%Y:%m:%d %H:%M:%S")
-        return dt.replace(tzinfo=timezone.utc)
+        if isinstance(v, bytes):
+            return v.decode(errors="ignore")
+        return str(v)
     except Exception:
         return None
+
+
+def _parse_exif_offset_tzinfo(exif: dict):
+    """
+    iPhone等:
+    - OffsetTimeOriginal
+    - OffsetTime
+    - OffsetTimeDigitized
+    例: '+09:00', '-05:30'
+    """
+    off = (
+        _as_str(exif.get("OffsetTimeOriginal"))
+        or _as_str(exif.get("OffsetTime"))
+        or _as_str(exif.get("OffsetTimeDigitized"))
+    )
+    if not off:
+        return None
+    off = off.strip()
+    try:
+        sign = 1
+        if off[0] == "-":
+            sign = -1
+        hh = int(off[1:3])
+        mm = int(off[4:6]) if len(off) >= 6 else 0
+        return timezone(sign * timedelta(hours=hh, minutes=mm))
+    except Exception:
+        return None
+
+
+def _parse_gps_utc_datetime(exif: dict) -> Optional[datetime]:
+    """
+    GPSDateStamp + GPSTimeStamp は基本UTC
+    """
+    date_s = _as_str(exif.get("GPSDateStamp"))
+    time_v = exif.get("GPSTimeStamp")
+    if not date_s or not time_v:
+        return None
+    try:
+        y, m, d = [int(x) for x in date_s.replace("-", ":").split(":")[:3]]
+    except Exception:
+        return None
+
+    def _rat(x):
+        if isinstance(x, tuple) and len(x) == 2:
+            return float(x[0]) / float(x[1]) if x[1] else 0.0
+        return float(x)
+
+    try:
+        hh = int(_rat(time_v[0]))
+        mm = int(_rat(time_v[1]))
+        ss = int(_rat(time_v[2]))
+        return datetime(y, m, d, hh, mm, ss, tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def _tzinfo_from_latlng(lat: Optional[float], lng: Optional[float]):
+    """
+    timezonefinder が入っている時だけ撮影地TZを推定（入ってなければNone）
+    """
+    if lat is None or lng is None:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+
+        from timezonefinder import TimezoneFinder  # type: ignore
+
+        tf = TimezoneFinder()
+        tzname = tf.timezone_at(lat=lat, lng=lng) or tf.closest_timezone_at(
+            lat=lat, lng=lng
+        )
+        if not tzname:
+            return None
+        return ZoneInfo(tzname)
+    except Exception:
+        return None
+
+
+def _parse_datetime_with_local_and_tz(
+    exif: dict, lat: Optional[float], lng: Optional[float]
+) -> Tuple[Optional[datetime], Optional[datetime], Optional[object]]:
+    """
+    returns: (occurred_utc, occurred_local, tzinfo)
+
+    - occurred_utc: DB保存用（UTC timestamptz）
+    - occurred_local: day_index/time_bucket計算用（現地時刻）
+    - tzinfo: 現地TZ（Offsetが最優先。なければlat/lng推定）
+    """
+    dt_str = _as_str(exif.get("DateTimeOriginal") or exif.get("DateTime"))
+    dt_naive = None
+    if dt_str:
+        try:
+            dt_naive = datetime.strptime(dt_str.strip(), "%Y:%m:%d %H:%M:%S")
+        except Exception:
+            dt_naive = None
+
+    # 1) OffsetTimeOriginal / OffsetTime がある → 現地TZ確定（最強）
+    off_tz = _parse_exif_offset_tzinfo(exif)
+    if dt_naive and off_tz:
+        local_dt = dt_naive.replace(tzinfo=off_tz)
+        return (local_dt.astimezone(timezone.utc), local_dt, off_tz)
+
+    # 2) GPS UTC がある → UTC確定。TZ推定できれば現地も作る
+    gps_utc = _parse_gps_utc_datetime(exif)
+    if gps_utc:
+        tzinfo = _tzinfo_from_latlng(lat, lng)
+        local_dt = gps_utc.astimezone(tzinfo) if tzinfo else None
+        return (gps_utc, local_dt, tzinfo)
+
+    # 3) 日時だけある → TZ推定できれば現地→UTC。無理ならUTC扱い（ズレる可能性あり）
+    if dt_naive:
+        tzinfo = _tzinfo_from_latlng(lat, lng)
+        if tzinfo:
+            local_dt = dt_naive.replace(tzinfo=tzinfo)
+            return (local_dt.astimezone(timezone.utc), local_dt, tzinfo)
+
+        utc_dt = dt_naive.replace(tzinfo=timezone.utc)
+        return (utc_dt, None, None)
+
+    return (None, None, None)
 
 
 def _convert_gps_to_deg(value) -> Optional[float]:
@@ -187,7 +307,11 @@ def _parse_ts(v: Any) -> Optional[datetime]:
         return None
 
 
-def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
+def _calc_day_index(sb, trip_id: str, occurred_utc: datetime, tzinfo=None) -> int:
+    """
+    pins.occurred_at(UTC) を取得しつつ、比較は「tzinfoでローカル化した日付」で行う
+    tzinfo が無ければUTCのまま
+    """
     res = (
         sb.table("pins")
         .select("occurred_at")
@@ -200,8 +324,14 @@ def _calc_day_index(sb, trip_id: str, occurred_at: datetime) -> int:
     data = res.data or []
     min_dt = _parse_ts(data[0]["occurred_at"]) if data else None
     if min_dt is None:
-        min_dt = occurred_at
-    return (occurred_at.date() - min_dt.date()).days + 1
+        min_dt = occurred_utc
+
+    if tzinfo:
+        occ_local = occurred_utc.astimezone(tzinfo)
+        min_local = min_dt.astimezone(tzinfo)
+        return (occ_local.date() - min_local.date()).days + 1
+
+    return (occurred_utc.date() - min_dt.date()).days + 1
 
 
 async def _download_bytes(url: str) -> bytes:
@@ -305,7 +435,7 @@ async def import_photos(
                     logger.error("HEIC conversion failed: %s", e)
                     raise RuntimeError("heic_conversion_failed")
 
-            # 3) w1200を生成して保存（★ここが今まで無かった）
+            # 3) w1200を生成して保存
             try:
                 w1200_bytes = _make_w1200_jpeg(img)
                 w1200_key = f"w1200/{uuid.uuid4()}.jpg"
@@ -320,7 +450,8 @@ async def import_photos(
 
             # 4) EXIF解析（GPS/日時）
             exif = _exif_get(img)
-            occurred_at = _parse_datetime_original(exif)
+
+            # 先にGPS（緯度経度）
             lat, lng = _parse_gps(exif)
 
             # EXIF GPSがないときだけ fallback を使う
@@ -328,14 +459,25 @@ async def import_photos(
                 lat = body.fallback_lat
                 lng = body.fallback_lng
 
+            # ★ 現地時刻/UTC/TZ を復元
+            occurred_utc, occurred_local, tzinfo = _parse_datetime_with_local_and_tz(
+                exif, lat, lng
+            )
+
             # 5) Metadata 計算
             day_index = None
             bucket = None
             occurred_iso = None
-            if occurred_at is not None:
-                day_index = _calc_day_index(sb, trip_id, occurred_at)
-                bucket = _time_bucket(occurred_at)
-                occurred_iso = occurred_at.isoformat()
+
+            # DBにはUTCを保存（取れたら）
+            if occurred_utc is not None:
+                occurred_iso = occurred_utc.isoformat()
+
+            # day_index / time_bucket は現地時刻優先（取れなければUTC）
+            calc_base = occurred_local or occurred_utc
+            if occurred_utc is not None and calc_base is not None:
+                day_index = _calc_day_index(sb, trip_id, occurred_utc, tzinfo=tzinfo)
+                bucket = _time_bucket(calc_base)
 
             print(f"--- [DEBUG] SAVING TO DB: {final_photo_url} ---")
 
@@ -345,13 +487,13 @@ async def import_photos(
             payload = {
                 "trip_id": trip_id,
                 "photo_url": str(final_photo_url),
-                "photo_key_w1200": w1200_key,  # ★w1200のkeyを入れる（convertedじゃない）
+                "photo_key_w1200": w1200_key,  # w1200のkey
                 "one_liner": one_liner,
-                "occurred_at": occurred_iso,
+                "occurred_at": occurred_iso,  # ★UTC ISO
                 "lat": lat,
                 "lng": lng,
-                "day_index": day_index,
-                "time_bucket": bucket,
+                "day_index": day_index,  # ★現地基準で算出した結果
+                "time_bucket": bucket,  # ★現地基準で算出した結果
             }
 
             ins = sb.table("pins").insert(payload).execute()

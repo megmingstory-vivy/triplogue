@@ -15,7 +15,7 @@ export default function AppHeader({
   showBrand = true,
 }: Props) {
   return (
-    <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/70 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/70 backdrop-blur">
       <div className="pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-[680px] items-center gap-3 px-4 lg:px-6">
           {/* Menu */}

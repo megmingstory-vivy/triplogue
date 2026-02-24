@@ -27,7 +27,10 @@ function toUIStatus(trip: Trip): TripStatusUI {
 
 function toMonthLabel(started_at: string | null | undefined) {
   if (!started_at) return null;
-  const d = new Date(started_at);
+  const s = started_at.includes(" ")
+    ? started_at.replace(" ", "T")
+    : started_at;
+  const d = new Date(s);
   if (Number.isNaN(d.getTime())) return null;
   return `${d.getFullYear()}年${d.getMonth() + 1}月`;
 }
@@ -69,7 +72,7 @@ export default function TripsClient() {
           title: c.title ?? null,
           status: c.status,
           has_generated_text: c.has_generated_text,
-          started_at: c.generated_at ?? null,
+          started_at: c.created_at ?? null,
           thumbnail_url: c.thumbnail_url_w1200 ?? null,
           needs_update: c.has_updates_since_generated,
         }));
@@ -94,7 +97,7 @@ export default function TripsClient() {
         <p className="pl-3 text-[12px] text-zinc-400">これまでの旅の記録</p>
       </header>
 
-      <section className="mt-6 space-y-7 px-3">
+      <section className="mt-6 space-y-5 px-3">
         {loading && (
           <div className="text-[12px] text-zinc-400">読み込み中…</div>
         )}

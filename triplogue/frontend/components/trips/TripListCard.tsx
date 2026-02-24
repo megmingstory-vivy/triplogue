@@ -1,8 +1,8 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 
 import Card from "@/components/ui/Card";
 
@@ -14,6 +14,7 @@ export type TripListCardProps = {
   dateLabel: string | null; // "2025年10月" など
   thumbnailUrl: string | null;
   status: TripStatusUI;
+  created_at?: string | null;
 };
 
 function badgeFor(status: TripStatusUI) {
@@ -21,22 +22,22 @@ function badgeFor(status: TripStatusUI) {
     case "readable":
       return {
         text: "読める",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+        className: "bg-white/70 text-zinc-800 ring-zinc-300",
       };
     case "waiting":
       return {
         text: "文章化待ち",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+        className: "bg-white/70 text-zinc-800 ring-zinc-300",
       };
     case "active":
       return {
         text: "進行中",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+        className: "bg-zinc-900/70 !text-white ring-white/20 backdrop-blur-md",
       };
     case "needs_update":
       return {
         text: "更新あり",
-        className: "bg-zinc-100 text-zinc-600 ring-zinc-200",
+        className: "bg-amber-900/70 text-amber-100 ring-amber-800",
       };
   }
 }
@@ -76,6 +77,7 @@ export default function TripListCard({
   return (
     <Link href={href} className="block">
       <Card
+        noPadding
         className={[
           "p-0 overflow-hidden",
           hasThumb ? "min-h-[270px]" : "min-h-[170px]",
@@ -87,7 +89,8 @@ export default function TripListCard({
             className={[
               "absolute right-3 top-3 z-10",
               "inline-flex items-center rounded-full px-2.5 py-1",
-              "text-[11px] font-medium ring-1 ring-inset backdrop-blur-[1px]",
+              "text-[11px] font-medium ring-1 ring-inset backdrop-blur-sm",
+              "bg-white/70 text-zinc-800 ring-zinc-200",
               badge.className,
             ].join(" ")}
           >
@@ -95,8 +98,9 @@ export default function TripListCard({
           </span>
 
           {/* Thumbnail */}
+
           {hasThumb && (
-            <div className="relative h-[132px] w-full">
+            <div className="relative w-full aspect-[16/9]">
               <Image
                 src={thumbnailUrl as string}
                 alt=""
@@ -116,14 +120,16 @@ export default function TripListCard({
               {title}
             </div>
             {dateLabel && (
-              <div className="mt-1 text-[12px] text-zinc-500">{dateLabel}</div>
+              <div className="mt-1 text-[12px] text-stone-600">{dateLabel}</div>
             )}
           </div>
 
           {/* CTA (カード下部・左揃え) */}
-          <div className="mt-5 flex items-center justify-between">
-            <div className="text-[13px] text-zinc-500">{cta}</div>
-            <ChevronRight className="h-4 w-4 text-zinc-300" />
+          <div className="mt-3 flex items-center justify-end">
+            <div className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[13px] text-zinc-500 hover:bg-zinc-50 active:bg-zinc-100">
+              <span>{cta}</span>
+              <ChevronRight className="h-4 w-4 text-zinc-300" />
+            </div>
           </div>
         </div>
       </Card>

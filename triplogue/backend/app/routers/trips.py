@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -90,6 +91,7 @@ class TripCard(BaseModel):
     is_locked: bool
     # 追加: 旅一覧サムネ（w1200）
     thumbnail_url_w1200: Optional[str] = None
+    created_at: Optional[datetime] = None
 
 
 class TripsListResponse(BaseModel):
@@ -313,6 +315,7 @@ def list_trips(user_id: str = Depends(current_user_id)):
                 id=r["id"],
                 status=r["status"],
                 title=r.get("title"),
+                created_at=r.get("created_at"),
                 generated_at=generated_at,
                 has_generated_text=has_generated_text,
                 has_updates_since_generated=has_updates,

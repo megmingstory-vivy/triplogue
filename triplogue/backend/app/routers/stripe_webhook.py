@@ -1,3 +1,5 @@
+# backend/app/routers/stripe_webhook.py
+
 import os
 
 import stripe
@@ -20,7 +22,6 @@ def _require_env(name: str) -> str:
 
 
 def _get_sb_admin() -> Client:
-    """Webhook用に admin(SERVICE_ROLE) で Supabase Client を作る"""
     return create_client(
         _require_env("SUPABASE_URL"),
         _require_env("SUPABASE_SERVICE_ROLE_KEY"),
@@ -28,8 +29,45 @@ def _get_sb_admin() -> Client:
 
 
 def _set_stripe_api_key() -> None:
-    """Stripe SDKが参照するグローバルキーを毎回確実にセット"""
     stripe.api_key = _require_env("STRIPE_SECRET_KEY")
+
+
+def _get_period_ts_from_subscription_obj(obj: dict) -> tuple[int | None, int | None]:
+    """
+    Stripeのイベントによって subscription直下の current_period_* が無いことがあるので救済する。
+    優先順位:
+      1) obj.current_period_start/end
+      2) obj.items.data[0].current_period_start/end
+    """
+    cps = obj.get("current_period_start")
+    cpe = obj.get("current_period_end")
+
+    if cps is not None and cpe is not None:
+        return cps, cpe
+
+    items = (obj.get("items") or {}).get("data") or []
+    first = items[0] if items else {}
+    return first.get("current_period_start"), first.get("current_period_end")
+
+
+def _extract_user_id_from_any(obj: dict) -> str | None:
+    """
+    user_id を可能な限り拾う。
+    - checkout.session.completed: obj.metadata.user_id がある想定
+    - subscription系イベント: obj.metadata.user_id（stripe_service.py の subscription_data.metadata）
+    - それでも無ければ client_reference_id を拾う
+    """
+    md = obj.get("metadata") or {}
+    user_id = md.get("user_id")
+    if user_id:
+        return user_id
+
+    # checkout session では client_reference_id に user_id を入れている
+    cr = obj.get("client_reference_id")
+    if cr:
+        return cr
+
+    return None
 
 
 @router.post("/webhook")
@@ -37,11 +75,6 @@ async def handle_stripe_webhook(
     request: Request,
     sb: Client = Depends(_get_sb_admin),
 ):
-    """
-    Stripe webhook:
-    - 署名検証（Stripe-Signature + whsec_...）
-    - subscriptionsテーブル更新
-    """
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature")
     if not sig_header:
@@ -64,15 +97,23 @@ async def handle_stripe_webhook(
     obj = (event.get("data") or {}).get("object") or {}
 
     try:
+        # Stripe API を呼ぶ可能性があるので先にセット
+        _set_stripe_api_key()
+
         # A) Checkout完了（初回決済）
         if event_type == "checkout.session.completed":
-            user_id = (obj.get("metadata") or {}).get("user_id")
+            user_id = _extract_user_id_from_any(obj)
             customer_id = obj.get("customer")
             subscription_id = obj.get("subscription")
 
             if subscription_id:
-                _set_stripe_api_key()
                 sub = stripe.Subscription.retrieve(subscription_id)
+
+                # subscription から user_id を補完（checkoutに無い場合）
+                if not user_id:
+                    user_id = _extract_user_id_from_any(sub)
+
+                cps, cpe = _get_period_ts_from_subscription_obj(sub)
 
                 subsvc.upsert_from_stripe_subscription(
                     sb,
@@ -80,8 +121,8 @@ async def handle_stripe_webhook(
                     customer_id=customer_id or sub.get("customer"),
                     subscription_id=sub.get("id"),
                     status=sub.get("status"),
-                    current_period_start=sub.get("current_period_start"),
-                    current_period_end=sub.get("current_period_end"),
+                    current_period_start=cps,
+                    current_period_end=cpe,
                     cancel_at_period_end=sub.get("cancel_at_period_end"),
                     canceled_at=sub.get("canceled_at"),
                 )
@@ -92,9 +133,11 @@ async def handle_stripe_webhook(
             "customer.subscription.updated",
             "customer.subscription.deleted",
         ):
-            user_id = (obj.get("metadata") or {}).get("user_id")
+            user_id = _extract_user_id_from_any(obj)
             customer_id = obj.get("customer")
             subscription_id = obj.get("id")
+
+            cps, cpe = _get_period_ts_from_subscription_obj(obj)
 
             subsvc.upsert_from_stripe_subscription(
                 sb,
@@ -102,8 +145,8 @@ async def handle_stripe_webhook(
                 customer_id=customer_id,
                 subscription_id=subscription_id,
                 status=obj.get("status"),
-                current_period_start=obj.get("current_period_start"),
-                current_period_end=obj.get("current_period_end"),
+                current_period_start=cps,
+                current_period_end=cpe,
                 cancel_at_period_end=obj.get("cancel_at_period_end"),
                 canceled_at=obj.get("canceled_at"),
             )
@@ -114,9 +157,10 @@ async def handle_stripe_webhook(
             subscription_id = obj.get("subscription")
 
             if subscription_id:
-                _set_stripe_api_key()
                 sub = stripe.Subscription.retrieve(subscription_id)
-                user_id = (sub.get("metadata") or {}).get("user_id")
+                user_id = _extract_user_id_from_any(sub)
+
+                cps, cpe = _get_period_ts_from_subscription_obj(sub)
 
                 subsvc.upsert_from_stripe_subscription(
                     sb,
@@ -124,13 +168,12 @@ async def handle_stripe_webhook(
                     customer_id=customer_id or sub.get("customer"),
                     subscription_id=sub.get("id"),
                     status=sub.get("status"),
-                    current_period_start=sub.get("current_period_start"),
-                    current_period_end=sub.get("current_period_end"),
+                    current_period_start=cps,
+                    current_period_end=cpe,
                     cancel_at_period_end=sub.get("cancel_at_period_end"),
                     canceled_at=sub.get("canceled_at"),
                 )
 
-        # D) その他は無視（200返す）
         else:
             pass
 

@@ -2,19 +2,27 @@
 
 import TripMap from "@/components/maps/TripMap";
 
-type MapPin = { id: string; lat: number; lng: number };
+type MapPin = {
+  id: string;
+  lat: number;
+  lng: number;
+  location_name?: string | null;
+  one_liner?: string | null;
+};
 
 export default function MapPanel({
   pins,
   onMapClick,
   onPinDragEnd,
-  selectedPinId, // ★追加
+  selectedPinId,
+  onPinClick,
   overlay,
 }: {
   pins: MapPin[];
   onMapClick?: (coords: { lat: number; lng: number }) => void;
   onPinDragEnd?: (pinId: string, coords: { lat: number; lng: number }) => void;
-  selectedPinId?: string | null; // ★追加
+  selectedPinId?: string | null;
+  onPinClick?: (pinId: string) => void;
   overlay?: React.ReactNode;
 }) {
   return (
@@ -23,7 +31,8 @@ export default function MapPanel({
         pins={pins}
         onMapClick={onMapClick}
         onPinDragEnd={onPinDragEnd}
-        selectedPinId={selectedPinId} // ★追加
+        selectedPinId={selectedPinId}
+        onPinClick={onPinClick}
         draggableMarkers={true}
       />
 

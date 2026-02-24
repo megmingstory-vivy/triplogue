@@ -359,12 +359,14 @@ export default function TripEditClient({
   };
 
   // ===============================
-  // 地図用に null を除外
+  // 地図用に null を除外（ラベル用に location/one_liner も渡す）
   // ===============================
   type MapPin = {
     id: string;
     lat: number;
     lng: number;
+    location_name?: string | null;
+    one_liner?: string | null;
   };
 
   const mapPins: MapPin[] = pins
@@ -373,9 +375,11 @@ export default function TripEditClient({
         p.lat != null && p.lng != null,
     )
     .map((p) => ({
-      id: p.id,
+      id: String(p.id),
       lat: p.lat,
       lng: p.lng,
+      location_name: p.location_name ?? null,
+      one_liner: p.one_liner ?? null,
     }));
 
   return (
@@ -417,8 +421,28 @@ export default function TripEditClient({
       {/*----- Map panel -----*/}
       <MapPanel
         pins={mapPins}
+        // 選択ピンの色とコメント
         selectedPinId={selectedPinId}
-        // ① 地図クリック → 新規作成（そのまま）
+        // 選択ピンをクリック → 写真つきモーダルを開く
+        onPinClick={(pinId) => {
+          // ① 地図ラベル・中心移動用に「選択」を更新
+          setSelectedPinId(pinId);
+
+          // ② PinEditModal を開く（既存のURLクエリ連動をそのまま使う）やっぱり開かなくていい
+          // openModal(String(pinId));
+
+          // ③ 任意：カルーセルをそのピンまでスクロール（わかりやすい）
+          const idx = pins.findIndex((p) => String(p.id) === String(pinId));
+          if (idx >= 0) {
+            requestAnimationFrame(() => {
+              const el = carouselRef.current;
+              if (!el) return;
+              el.scrollTo({ left: el.clientWidth * idx, behavior: "smooth" });
+            });
+            setCurrentIndex(idx);
+          }
+        }}
+        // 地図クリック → 新規作成（そのまま）
         onMapClick={async ({ lat, lng }) => {
           try {
             const created = await createPinByMapClick({
@@ -436,7 +460,7 @@ export default function TripEditClient({
             alert("ピン保存に失敗しました");
           }
         }}
-        // ② マーカードラッグ → 位置更新（追加）
+        // マーカードラッグ → 位置更新（追加）
         onPinDragEnd={async (pinId, { lat, lng }) => {
           try {
             await patchPin(pinId, { lat, lng });
@@ -445,8 +469,19 @@ export default function TripEditClient({
               prev.map((p) => (p.id === pinId ? { ...p, lat, lng } : p)),
             );
 
-            // ★追加：今動かしたピンを選択扱いにして中心にする
+            // ★今動かしたピンを選択扱いに
             setSelectedPinId(pinId);
+
+            // ★カルーセルをそのピンまでスクロール
+            const idx = pins.findIndex((p) => String(p.id) === String(pinId));
+            if (idx >= 0) {
+              requestAnimationFrame(() => {
+                const el = carouselRef.current;
+                if (!el) return;
+                el.scrollTo({ left: el.clientWidth * idx, behavior: "smooth" });
+              });
+              setCurrentIndex(idx);
+            }
           } catch (e) {
             console.error(e);
             alert("位置の更新に失敗しました");
@@ -512,7 +547,11 @@ export default function TripEditClient({
                 >
                   <button
                     type="button"
-                    onClick={() => openModal(String(pin.id))}
+                    onClick={() => {
+                      // カルーセルでカードを開いた時も「地図の選択」を同期
+                      setSelectedPinId(String(pin.id));
+                      openModal(String(pin.id));
+                    }}
                     className="mx-auto block w-full max-w-[620px] rounded-xl border border-zinc-200 bg-white p-3 text-left hover:border-zinc-300"
                   >
                     {/* 日時編集 */}

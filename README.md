@@ -141,68 +141,65 @@ http://localhost:3000/read/trips/[tripId]?sub=1
 
 
 # 2/23 stripe使用方法
+🪟 Windows の場合
+① Stripe CLI ダウンロード
+
 https://github.com/stripe/stripe-cli/releases
-これをダウンロード　stripe_X.X.X_windows_x86_64.zip
-                    stripe_X.X.X_mac_x86_64.tar.gz
-                    stripe_X.X.X_mac_arm64.tar.gz
-zip をダウンロード → 解凍 → PATHを通す(triplogue直下にファイルを置く)
 
-## インストール確認
-stripe --version
+stripe_X.X.X_windows_x86_64.zip をダウンロード
+解凍して triplogue直下 に置く
 
-## Stripe にログイン
-stripe login　←ターミナル
-ブラウザが開きます。
-「Allow access」を押す。
+例：
+
+C:\TeamB_Triplogue\triplogue\stripe.exe
+② インストール確認
+
+⚠ Windowsはこうです：
+
+.\stripe --version
+
+※ stripe --version ではなく . \stripe
+
+③ Stripeログイン
+.\stripe login
+
+ブラウザが開く → Allow access
+ターミナルに：
+
+Done! The Stripe CLI is configured...
+
+が出ればOK
+
+④ Webhook転送開始（最重要）
+
+⚠ FastAPI（docker）が起動している状態で
+
+.\stripe listen --forward-to localhost:8000/api/stripe/webhook
+
 成功すると：
-You are now logged in as ...と表示されます。
 
-## Webhook転送を開始
-stripe listen --forward-to localhost:8000/api/stripe/webhook　←ターミナル
-成功すると
 Ready! Your webhook signing secret is:
-whsec_xxxxxxxxxxxxxxxxx　表示されます。
-自分の backend/.env に入れます
+whsec_xxxxx
+⑤ backend/.env に入れる
 STRIPE_WEBHOOK_SECRET=whsec_xxxxx
-
-## バックエンド再起動
+⑥ backend再起動（必須）
 docker compose down
 docker compose up --build
-
-ターミナルはC:\TeamB_Triplogue\triplogue\backendで行って下さい
-
-# Mac・Homebrewあり
-インストール
-手順（Mac・Homebrewあり）
+🍎 Mac（Homebrewあり）
 ① インストール
 brew install stripe/stripe-cli/stripe
-
-少し待てば完了します。
-
-② インストール確認
+② 確認
 stripe --version
-
-バージョンが表示されれば成功です。
-
-③ Stripe にログイン
+③ ログイン
 stripe login
-
-ブラウザが開く
-
-「Allow access」を押す
-
-ターミナルに
-
-You are now logged in as ...
-
-と出ればOK
-
-④ Webhook転送開始（重要）
-
-FastAPI が起動している状態で：
-
+④ Webhook転送
 stripe listen --forward-to localhost:8000/api/stripe/webhook
+⑤ .env に whsec_ を入れる
+⑥ backend再起動
+🔥 超重要な注意
+1️⃣ stripe listen は毎回起動が必要
 
+止めるとWebhookは来ません。
 成功すると：
 
 Ready! Your webhook signing secret is:
@@ -216,5 +213,11 @@ STRIPE_WEBHOOK_SECRET=
 
 に入れます。
 
+2️⃣ チーム全員が自分のPCで listen を起動する
 
+whsec_ は各自違います。
 
+3️⃣ 共有するのはこの3つ
+STRIPE_SECRET_KEY
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+STRIPE_PRICE_ID

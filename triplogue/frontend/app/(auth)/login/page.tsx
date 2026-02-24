@@ -82,22 +82,24 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-dvh px-4">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md items-start pt-20">
+    <main className="min-h-dvh px-6">
+      <div className="mx-auto flex min-h-dvh w-full max-w-sm items-start pt-16">
         <div className="w-full">
           {/* タイトル */}
           <div className="mb-6">
-            <div className="text-sm font-semibold text-zinc-900">Triplogue</div>
-            <h1 className="mt-2 text-xl font-semibold text-zinc-900">
+            <div className="text-[#4A443B] font-jenson font-light text-[20px] tracking-[0.03em]">
+              Triplogue
+            </div>
+            <h1 className="mt-1 text-[22px] font-semibold tracking-[-0.01em] text-[#2F3438]">
               ログイン
             </h1>
-            <p className="mt-2 text-sm text-zinc-600">
+            <p className="mt-1 text-sm text-[#5B5852]">
               旅の記録に戻りましょう。
             </p>
           </div>
 
           {/* カード */}
-          <div className="rounded-2xl border border-white/40 bg-white/75 backdrop-blur-sm px-6 py-8 shadow-[0_12px_40px_rgba(0,0,0,0.10)]">
+          <div className="rounded-3xl border border-white/35 bg-white/78 backdrop-blur-md px-5 py-6 shadow-[0_16px_50px_rgba(0,0,0,0.10)]">
             {/* エラー */}
             {error && (
               <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -138,7 +140,7 @@ export default function LoginPage() {
                 />
               </div>
             </div>
-            <div className="mt-8">
+            <div className="mt-12">
               <Button
                 type="button"
                 variant="primary"
@@ -162,8 +164,8 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* フッター（控えめ） */}
-          <p className="mt-4 text-center text-xs text-zinc-500">
+          {/* フッター */}
+          <p className="mt-4 text-center text-xs text-[#5B5852]/80">
             続行することで、サービスの利用に同意したものとみなします。
           </p>
         </div>

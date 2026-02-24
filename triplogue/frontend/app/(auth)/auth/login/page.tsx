@@ -4,7 +4,7 @@ import Button from "@/components/ui/button";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useState } from "react";
 
 function LoginInner() {
   const router = useRouter();
@@ -42,56 +42,108 @@ function LoginInner() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-sm px-6 py-12">
-      <h1 className="text-lg font-medium text-zinc-900">ログイン</h1>
+    <main className="min-h-dvh px-6">
+      <div className="mx-auto flex min-h-dvh w-full max-w-sm items-start pt-16">
+        <div className="w-full">
+          {/* タイトル */}
+          <div className="mb-6">
+            {/* welcome と同じロゴ感（Jenson） */}
+            <div className="text-[#4A443B] font-jenson font-light text-[20px] tracking-[0.03em]">
+              Triplogue
+            </div>
 
-      <div className="mt-6 space-y-3">
-        <input
-          className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm outline-none focus:border-zinc-300"
-          type="email"
-          placeholder="メールアドレス"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+            <h1 className="mt-1 text-[22px] font-semibold tracking-[-0.01em] text-[#2F3438]">
+              ログイン
+            </h1>
 
-        <input
-          className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm outline-none focus:border-zinc-300"
-          type="password"
-          placeholder="パスワード"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleLogin();
-          }}
-        />
+            <p className="mt-1 text-sm text-[#5B5852]">
+              旅の記録に戻りましょう。
+            </p>
+          </div>
 
-        <Button
-          type="button"
-          variant="primary"
-          onClick={handleLogin}
-          disabled={submitting || !email || !password}
-          className="w-full mt-2"
-        >
-          {submitting ? "ログイン中..." : "ログイン"}
-        </Button>
+          {/* カード */}
+          <div className="rounded-3xl border border-white/35 bg-white/78 backdrop-blur-md px-5 py-6 shadow-[0_16px_50px_rgba(0,0,0,0.10)]">
+            {/* エラー */}
+            {error && (
+              <div className="mb-4 rounded-2xl border border-red-200/70 bg-red-50/70 px-3 py-2 text-sm text-red-700">
+                {error}
+              </div>
+            )}
 
-        {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#5B5852]">
+                  メールアドレス
+                </label>
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="trip@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={[
+                    "w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-sm text-[#2F3438]",
+                    "outline-none transition",
+                    "focus:border-black/15 focus:ring-4 focus:ring-black/5",
+                  ].join(" ")}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#5B5852]">
+                  パスワード
+                </label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleLogin();
+                  }}
+                  className={[
+                    "w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-sm text-[#2F3438]",
+                    "outline-none transition",
+                    "focus:border-black/15 focus:ring-4 focus:ring-black/5",
+                  ].join(" ")}
+                />
+              </div>
+            </div>
+
+            <div className="mt-10">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={handleLogin}
+                disabled={submitting || !email || !password}
+                className="w-full gap-2"
+              >
+                {submitting ? "ログイン中…" : "ログイン"}
+              </Button>
+            </div>
+
+            <div className="pt-4 text-center text-sm text-[#5B5852]">
+              はじめてですか？{" "}
+              <Link
+                href="/signup"
+                className="font-medium text-[#2F3438] hover:opacity-70"
+              >
+                新規登録へ
+              </Link>
+            </div>
+          </div>
+
+          {/* フッター */}
+          <p className="mt-4 text-center text-xs text-[#5B5852]/80">
+            続行することで、サービスの利用に同意したものとみなします。
+          </p>
+        </div>
       </div>
-
-      <p className="mt-8 text-sm text-zinc-600">
-        はじめてですか？{" "}
-        <Link href="/signup" className="underline text-zinc-900">
-          新規登録へ
-        </Link>
-      </p>
     </main>
   );
 }
-
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<main style={{ padding: 24 }}>Loading...</main>}>
-      <LoginInner />
-    </Suspense>
-  );
+export default function Page() {
+  return <LoginInner />;
 }

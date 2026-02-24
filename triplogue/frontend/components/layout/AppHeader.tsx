@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { Menu } from "lucide-react";
+import Link from "next/link";
 
 type Props = {
   title: string;
@@ -39,7 +39,7 @@ export default function AppHeader({
               <div className="flex items-baseline gap-1">
                 <Link
                   href="/"
-                  className="text-[13px] font-medium text-zinc-500 hover:text-zinc-800"
+                  className="text-[17px] text-[#4A443B] font-jenson font-light tracking-[0.03em]"
                 >
                   Triplogue
                 </Link>

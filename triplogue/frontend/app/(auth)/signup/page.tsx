@@ -70,23 +70,27 @@ export default function SignupPage() {
   };
 
   return (
-    <main className="min-h-dvh bg-zinc-50 px-4">
-      {/* ログインと同じ“見え方” */}
-      <div className="mx-auto flex min-h-dvh w-full max-w-md items-start pt-20">
+    <main className="min-h-dvh px-6">
+      <div className="mx-auto flex min-h-dvh w-full max-w-sm items-start pt-16">
         <div className="w-full">
           {/* タイトル */}
           <div className="mb-6">
-            <div className="text-sm font-semibold text-zinc-900">Triplogue</div>
-            <h1 className="mt-2 text-xl font-semibold text-zinc-900">
+            {/* Welcomeと同じロゴ */}
+            <div className="text-[#4A443B] font-jenson font-light text-[20px] tracking-[0.03em]">
+              Triplogue
+            </div>
+
+            <h1 className="mt-1 text-[22px] font-semibold tracking-[-0.01em] text-[#2F3438]">
               新規登録
             </h1>
-            <p className="mt-2 text-sm text-zinc-600">
+
+            <p className="mt-1 text-sm text-[#5B5852]">
               はじめる準備を整えます。
             </p>
           </div>
 
           {/* カード */}
-          <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-8 shadow-sm">
+          <div className="rounded-3xl border border-white/35 bg-white/78 backdrop-blur-md px-5 py-6 shadow-[0_16px_50px_rgba(0,0,0,0.10)]">
             {/* エラー */}
             {error && (
               <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -101,7 +105,7 @@ export default function SignupPage() {
               </div>
             )}
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-600">
                   メールアドレス
@@ -137,17 +141,20 @@ export default function SignupPage() {
                 </p>
               </div>
             </div>
-            {/* 登録中は押せない・未入力でも押せないボタン */}
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleSignup}
-              disabled={!canSubmit}
-              className="mt-8 w-full gap-2"
-            >
-              <UserPlus size={18} />
-              {isLoading ? "登録中…" : "登録する"}
-            </Button>
+
+            {/* ボタン */}
+            <div className="mt-6">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={handleSignup}
+                disabled={!canSubmit}
+                className="w-full gap-2"
+              >
+                <UserPlus size={18} />
+                {isLoading ? "登録中…" : "登録する"}
+              </Button>
+            </div>
 
             <div className="pt-4 text-center text-sm text-zinc-600">
               すでにアカウントがありますか？{" "}
@@ -160,7 +167,8 @@ export default function SignupPage() {
             </div>
           </div>
 
-          <p className="mt-4 text-center text-xs text-zinc-500">
+          {/* フッター */}
+          <p className="mt-4 text-center text-xs text-[#5B5852]/80">
             続行することで、サービスの利用に同意したものとみなします。
           </p>
         </div>

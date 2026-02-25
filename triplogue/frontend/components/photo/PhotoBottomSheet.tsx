@@ -128,7 +128,7 @@ export default function PhotoBottomSheet({ open, onClose, onSubmit }: Props) {
       <div className="relative w-full rounded-t-2xl bg-white p-6 shadow-lg">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-medium">写真を取り込む</h2>
-          <CloseButton onClick={handleClose} label="close modal" />
+          <CloseButton onClick={handleClose} />
         </div>
 
         <div className="mt-4 space-y-4">

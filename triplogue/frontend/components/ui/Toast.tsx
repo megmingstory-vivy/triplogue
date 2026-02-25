@@ -18,25 +18,31 @@ export default function Toast({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (visible) setMounted(true);
+    if (!visible) return;
+
+    const id = requestAnimationFrame(() => {
+      setMounted(true);
+    });
+
+    return () => cancelAnimationFrame(id);
   }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
-    const t = setTimeout(onClose, duration);
-    return () => clearTimeout(t);
+    const t = window.setTimeout(onClose, duration);
+    return () => window.clearTimeout(t);
   }, [visible, duration, onClose]);
 
   useEffect(() => {
     if (visible) return;
-    const t = setTimeout(() => setMounted(false), 220);
-    return () => clearTimeout(t);
+    const t = window.setTimeout(() => setMounted(false), 220);
+    return () => window.clearTimeout(t);
   }, [visible]);
 
   if (!mounted) return null;
 
   return (
-    <div className="z-100 pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+18px)] left-1/2 z-[100] -translate-x-1/2 px-4">
+    <div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+18px)] left-1/2 z-[300] -translate-x-1/2 px-4">
       <div
         className={[
           "pointer-events-auto",

@@ -34,7 +34,7 @@ function badgeFor(status: TripStatusUI) {
       return {
         text: "進行中",
         className:
-          "bg-[#5E6229] !text-[#F5F5F0] ring-[#4F5323] backdrop-blur-md",
+          "!bg-[#5E6229] !text-[#F5F5F0] ring-[#4F5323] backdrop-blur-md",
       };
     case "needs_update":
       return {

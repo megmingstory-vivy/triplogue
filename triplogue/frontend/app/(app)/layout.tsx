@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 
-import AppHeader from "@/components/layout/AppHeader";
 import AppDrawer from "@/components/layout/AppDrawer";
+import AppHeader from "@/components/layout/AppHeader";
+import { fetchSubscriptionStatus } from "@/lib/api/subscription"; // パス確認
+import { useEffect } from "react";
 
 function getTitle(pathname: string) {
   if (pathname === "/") return "記録";
@@ -21,6 +23,29 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const title = getTitle(pathname);
+  const [isSubscribed, setIsSubscribed] = useState<boolean | undefined>(
+    undefined,
+  );
+
+  useEffect(() => {
+    let mounted = true;
+
+    fetchSubscriptionStatus()
+      .then((data) => {
+        if (mounted) {
+          setIsSubscribed(data.subscription_is_active);
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setIsSubscribed(false);
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleLogout = async () => {
     // 先にUIを閉じる（体感が良い）
@@ -46,6 +71,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         open={open}
         onClose={() => setOpen(false)}
         onLogout={handleLogout}
+        isSubscribed={isSubscribed}
       />
 
       <div className="min-h-dvh bg-zinc-50 overflow-x-hidden">{children}</div>

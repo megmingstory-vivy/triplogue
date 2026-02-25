@@ -8,7 +8,8 @@ import CloseButton from "../ui/CloseButton";
 type Props = {
   open: boolean; // ドロワーが開いているか閉じているか、外から状態をもらう
   onClose: () => void; // 閉じる処理も外からもらう
-  onLogout?: () => void; // ログアウト処理を外から渡せるように（MVPなら後でOK）
+  onLogout?: () => void; // ログアウト処理を外から渡せるように
+  isSubscribed?: boolean;
 };
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -25,12 +26,14 @@ function DrawerLink({
   icon,
   active,
   onClick,
+  right,
 }: {
   href: string;
-  label: string;
+  label: React.ReactNode; // ← string から ReactNode に
   icon: React.ReactNode;
   active?: boolean;
   onClick?: () => void;
+  right?: React.ReactNode; // ← 右側表示を追加
 }) {
   return (
     <Link
@@ -43,12 +46,21 @@ function DrawerLink({
       ].join(" ")}
     >
       <span className="text-zinc-500">{icon}</span>
-      <span>{label}</span>
+
+      <span className="flex min-w-0 flex-1 items-center justify-between">
+        <span className="truncate">{label}</span>
+        {right ? <span className="ml-3 shrink-0">{right}</span> : null}
+      </span>
     </Link>
   );
 }
 
-export default function AppDrawer({ open, onClose, onLogout }: Props) {
+export default function AppDrawer({
+  open,
+  onClose,
+  onLogout,
+  isSubscribed,
+}: Props) {
   const pathname = usePathname();
 
   return (
@@ -76,7 +88,7 @@ export default function AppDrawer({ open, onClose, onLogout }: Props) {
           <div className="text-[17px] text-[#4A443B] font-jenson font-light tracking-[0.03em]">
             Triplogue
           </div>
-          <CloseButton onClick={onClose} label="close" />
+          <CloseButton onClick={onClose} />
         </div>
 
         {/* ナビ + フッター（ログアウト固定） */}
@@ -111,12 +123,22 @@ export default function AppDrawer({ open, onClose, onLogout }: Props) {
               icon={<CreditCard size={18} />}
               active={pathname.startsWith("/plans")}
               onClick={onClose}
+              right={
+                isSubscribed === true ? (
+                  <span className="flex items-center gap-1 text-[12px] text-zinc-500">
+                    <span
+                      className="inline-block h-2 w-2 rounded-full"
+                      style={{ backgroundColor: "#5E6229" }}
+                    />
+                    利用中
+                  </span>
+                ) : null
+              }
             />
 
             {/* アカウント：MVPでは表示しない */}
           </nav>
 
-          {/* ログアウト（下固定） */}
           {/* ログアウト（下固定） */}
           <div className="mt-auto border-t p-3">
             <button

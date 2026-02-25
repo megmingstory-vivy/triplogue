@@ -75,6 +75,7 @@ async def handle_stripe_webhook(
     request: Request,
     sb: Client = Depends(_get_sb_admin),
 ):
+    print("あああ")
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature")
     if not sig_header:
@@ -94,6 +95,8 @@ async def handle_stripe_webhook(
         raise HTTPException(status_code=500, detail="Webhook verification failed")
 
     event_type = event.get("type")
+    print("いいい")
+    print(event_type)
     obj = (event.get("data") or {}).get("object") or {}
 
     try:
@@ -128,11 +131,13 @@ async def handle_stripe_webhook(
                 )
 
         # B) サブスク状態変化（作成/更新/削除）
+
         elif event_type in (
             "customer.subscription.created",
             "customer.subscription.updated",
             "customer.subscription.deleted",
         ):
+            print("ううう", event_type)
             user_id = _extract_user_id_from_any(obj)
             customer_id = obj.get("customer")
             subscription_id = obj.get("id")

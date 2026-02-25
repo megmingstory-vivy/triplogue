@@ -106,16 +106,22 @@ export default function TripsClient() {
           <div className="text-[12px] text-zinc-400">旅がありません</div>
         )}
 
-        {trips.map((trip) => (
-          <TripListCard
-            key={trip.id}
-            id={trip.id}
-            title={trip.title ?? "無題の旅"}
-            dateLabel={toMonthLabel(trip.started_at)}
-            thumbnailUrl={trip.thumbnail_url ?? null}
-            status={toUIStatus(trip)}
-          />
-        ))}
+        {/* 旅タイトル作成 */}
+        {trips.map((trip) => {
+          const month = toMonthLabel(trip.started_at);
+          const displayTitle = trip.title ?? (month ? `${month}の旅` : "旅");
+
+          return (
+            <TripListCard
+              key={trip.id}
+              id={trip.id}
+              title={displayTitle}
+              dateLabel={month}
+              thumbnailUrl={trip.thumbnail_url ?? null}
+              status={toUIStatus(trip)}
+            />
+          );
+        })}
       </section>
 
       <Toast

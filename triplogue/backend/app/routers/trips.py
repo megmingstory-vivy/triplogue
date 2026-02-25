@@ -3,6 +3,7 @@ import json
 import os
 from datetime import datetime
 from typing import List, Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -105,6 +106,7 @@ class TripDetail(BaseModel):
     generated_at: Optional[str] = None
     has_generated_text: bool
     has_updates_since_generated: bool
+    thumbnail_url_w1200: Optional[str] = None
 
 
 class TripCreateResponse(BaseModel):
@@ -212,20 +214,19 @@ def create_trip(user_id: str = Depends(current_user_id)):
             )
         )
 
-    # 2) 無ければ新規作成（タイトルは簡易でOK）
-    cnt = (
-        sb.table("trips")
-        .select("*", count="exact")  # ←count取得でも安全に
-        .eq("user_id", user_id)
-        .execute()
-    )
-
-    n = (cnt.count or 0) + 1
-    title = f"旅 #{n}"
+    # 2) 無ければ新規作成
+    now = datetime.now(ZoneInfo("Asia/Tokyo"))
+    month_title = f"{now.year}年{now.month}月の旅"
 
     ins = (
         sb.table("trips")
-        .insert({"user_id": user_id, "status": "active", "title": title})
+        .insert(
+            {
+                "user_id": user_id,
+                "status": "active",
+                "title": month_title,
+            }
+        )
         .execute()
     )
 
@@ -368,6 +369,23 @@ def get_active_trip(
         generated_at, last_material_at
     )  # 生成後に素材が変わっていないか？
 
+    # --- サムネ取得（w1200） ---
+    thumb_res = (
+        sb.table("pins")
+        .select("photo_key_w1200, order_index, occurred_at, created_at")
+        .eq("trip_id", row["id"])
+        .not_.is_("photo_key_w1200", "null")
+        .order("order_index", desc=False)
+        .order("occurred_at", desc=False)
+        .order("created_at", desc=False)
+        .limit(1)
+        .execute()
+    )
+    thumb_pin = (thumb_res.data or [None])[0]
+    thumbnail_url_w1200 = (
+        build_photo_url(thumb_pin.get("photo_key_w1200")) if thumb_pin else None
+    )
+
     # --- レスポンス構築 ---#
     return TripActiveResponse(
         trip=TripDetail(
@@ -377,6 +395,7 @@ def get_active_trip(
             generated_at=generated_at,
             has_generated_text=has_generated_text,
             has_updates_since_generated=has_updates,
+            thumbnail_url_w1200=thumbnail_url_w1200,
         )
     )
 

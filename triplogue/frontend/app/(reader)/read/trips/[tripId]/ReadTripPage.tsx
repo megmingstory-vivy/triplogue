@@ -12,9 +12,10 @@
 "use client";
 
 import GenerateConfirmModal from "@/components/trips/GenerateConfirmModal";
+import BackButton from "@/components/ui/BackButton";
 import Button from "@/components/ui/button";
 import { generateTrip, readTrip, regenerateTrip } from "@/lib/api/llm";
-import { ArrowLeft, RefreshCcw } from "lucide-react";
+import { RefreshCcw } from "lucide-react";
 import { useRouter } from "next/navigation"; // test用
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -255,14 +256,7 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       {/* Header */}
       <header className="sticky top-0 z-10 border-b border-zinc-200/60 bg-white/70 backdrop-blur">
         <div className="mx-auto flex h-12 max-w-[640px] items-center px-4 sm:px-6">
-          <button
-            type="button"
-            aria-label="戻る"
-            onClick={() => router.push("/trips")}
-            className="rounded-md px-2 py-1 text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200"
-          >
-            <ArrowLeft className="w-4 h-4 opacity-70" />
-          </button>
+          <BackButton onClick={() => router.push("/trips")} />
         </div>
       </header>
 
@@ -316,29 +310,10 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
                 </span>
               </div>
 
-              {status === "archived" ? (
-                isOnline ? (
-                  <Button
-                    variant="primary"
-                    className="mt-6 px-6 py-2"
-                    onClick={() => setGenModalOpen(true)}
-                    disabled={!canUpdate}
-                  >
-                    まとめる
-                  </Button>
-                ) : (
-                  <div className="mt-5 text-[13px] text-zinc-400">
-                    （オフライン中はまとめられません）
-                  </div>
-                )
-              ) : (
-                <Button
-                  variant="primary"
-                  className="mt-6 px-6 py-2"
-                  onClick={onGoEdit}
-                >
-                  旅を終える（編集へ）
-                </Button>
+              {status === "archived" && !isOnline && (
+                <div className="mt-5 text-[13px] text-zinc-400">
+                  （オフライン中は文章をつくれません）
+                </div>
               )}
             </div>
           )}
@@ -406,16 +381,46 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
         </section>
 
         {/* Bottom CTA */}
+        {/* Bottom CTA */}
         <div className="fixed inset-x-0 bottom-0 z-20 bg-white/85 backdrop-blur">
           <div className="mx-auto max-w-[640px] px-5 pb-6 pt-3 sm:px-6">
-            <div className="border-t border-zinc-200 pt-4">
+            <div className="border-t border-zinc-200 pt-4 space-y-2">
+              {/* Primary: 文章をつくる（条件で出し分け） */}
+              {status === "archived" ? (
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  onClick={() => setGenModalOpen(true)}
+                  disabled={!canUpdate || !isOnline}
+                >
+                  文章をつくる
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  onClick={onGoEdit}
+                  disabled={!tripId || tripId === "undefined"}
+                >
+                  記録を編集する
+                </Button>
+              )}
+
+              {/* Secondary: 記録を編集する（常時表示） */}
               <Button
                 className="w-full"
                 onClick={onGoEdit}
                 disabled={!tripId || tripId === "undefined"}
               >
-                旅の記録を見る
+                記録を編集する
               </Button>
+
+              {/* 補足（オフライン） */}
+              {status === "archived" && !isOnline && (
+                <div className="pt-1 text-center text-[12px] text-zinc-400">
+                  （オフライン中は文章をつくれません）
+                </div>
+              )}
             </div>
           </div>
         </div>

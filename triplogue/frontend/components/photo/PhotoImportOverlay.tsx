@@ -3,9 +3,9 @@
 
 "use client";
 
-import { ImagePlus, CheckCircle2 } from "lucide-react";
 import Button from "@/components/ui/button";
 import CloseButton from "@/components/ui/CloseButton";
+import { CheckCircle2, ImagePlus } from "lucide-react";
 
 type ImportResult = {
   added: number;
@@ -37,11 +37,7 @@ export default function PhotoImportOverlay({
 
   return (
     <div className="fixed inset-0 z-50 bg-zinc-50 px-4">
-      <CloseButton
-        onClick={onClose}
-        label="close"
-        className="absolute right-6 top-6"
-      />
+      <CloseButton onClick={onClose} className="absolute right-6 top-6" />
 
       <main className="mx-auto flex min-h-dvh w-full max-w-md items-start pt-28">
         <div className="w-full">

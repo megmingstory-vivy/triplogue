@@ -2,31 +2,30 @@
 
 import {
   GoogleMap,
-  Marker,
   InfoWindow,
+  Marker,
   useJsApiLoader,
 } from "@react-google-maps/api";
 import { useMemo } from "react";
 
 /* ====== ここが地図のピンの形（色は別途下のほう） ====== */
-const pinSvg = (fill: string) => `
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+const pinSvg = (fill: string, stroke = "white") => `
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">
   <defs>
-    <filter id="s" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000" flood-opacity="0.25"/>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="0.25"/>
     </filter>
   </defs>
-  <g filter="url(#s)">
-    <path d="M24 46c7-10 14-16 14-26C38 10.4 31.7 4 24 4S10 10.4 10 20c0 10 7 16 14 26z"
-      fill="${fill}" stroke="white" stroke-width="3"/>
-    <circle cx="24" cy="20" r="6.5" fill="white" opacity="0.95"/>
+  <g filter="url(#shadow)">
+    <path d="M22 42c6.8-9.7 13-15.6 13-25.1C35 9.2 29.2 4 22 4S9 9.2 9 16.9C9 26.4 15.2 32.3 22 42z"
+      fill="${fill}" stroke="${stroke}" stroke-width="3" />
   </g>
 </svg>`;
 
 const iconFor = (color: string) => ({
   url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(pinSvg(color))}`,
-  scaledSize: new google.maps.Size(40, 40),
-  anchor: new google.maps.Point(20, 40),
+  scaledSize: new google.maps.Size(30, 30),
+  anchor: new google.maps.Point(15, 30), // 先端が座標に刺さる
 });
 /* ====== ここまで追加 ====== */
 
@@ -65,7 +64,7 @@ export default function TripMap({
   const { isLoaded } = useJsApiLoader({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY!,
   });
-
+  const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID;
   const selectedPin = useMemo(() => {
     if (!selectedPinId) return null;
     return pins.find((p) => p.id === selectedPinId) ?? null;
@@ -104,6 +103,16 @@ export default function TripMap({
           const lng = e.latLng?.lng();
           if (lat != null && lng != null) onMapClick({ lat, lng });
         }}
+        options={{
+          mapId,
+          styles: [
+            { elementType: "geometry", stylers: [{ saturation: -60 }] },
+            {
+              elementType: "labels.text.fill",
+              stylers: [{ color: "#6b7280" }],
+            },
+          ],
+        }}
       >
         {pins
           .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
@@ -123,8 +132,8 @@ export default function TripMap({
               // ↓ここで色変えられるよ！
               icon={
                 selectedPinId === pin.id
-                  ? iconFor("#ebe125") // 選択中は青
-                  : iconFor("#d158fd") // 通常はダークグレー
+                  ? iconFor("#5b5634ff") // 選択中は青
+                  : iconFor("#9D8F3A") // 通常はダークグレー
               }
             />
           ))}

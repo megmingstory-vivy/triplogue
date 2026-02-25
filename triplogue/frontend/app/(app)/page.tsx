@@ -7,6 +7,7 @@
 "use client";
 
 import { ImagePlus, MapPinPlus, Plus } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -30,6 +31,8 @@ type Trip = {
   generated_at?: string | null;
   has_generated_text?: boolean;
   has_updates_since_generated?: boolean;
+  thumbnail_url?: string | null;
+  thumbnail_url_w1200?: string | null;
 };
 
 // POST /api/trips 用（tripは必ずある）
@@ -51,6 +54,7 @@ export default function HomePage() {
     usePhotoImportFlow(currentTrip?.id ?? null, async () => {
       try {
         const res = await getActiveTrip();
+        console.log("activeTrip:", res.trip); // ← 追加
         setCurrentTrip(res.trip);
       } catch (e) {
         console.error(e);
@@ -78,6 +82,7 @@ export default function HomePage() {
     (async () => {
       try {
         const res = await getActiveTrip(); // token不要
+        console.log("activeTrip:", res.trip); // ← 追加
         if (!cancelled) setCurrentTrip(res.trip);
       } catch (e) {
         console.error(e);
@@ -253,18 +258,34 @@ function ActiveTrip({
   onImportPhotos: () => void;
 }) {
   const title = trip.title ?? "旅";
+  const thumb = trip.thumbnail_url_w1200 ?? trip.thumbnail_url ?? null;
 
   return (
     <div className="space-y-4">
       <Link href={`/trips/${trip.id}/edit`} className="block">
-        <Card className="transition hover:shadow-md active:scale-[0.99]">
-          <div className="text-[12px] text-zinc-500">現在の旅</div>
-          <div className="mt-1 text-[15px] font-semibold text-zinc-900">
-            {title}
+        <Card className="overflow-hidden transition hover:shadow-md active:scale-[0.99]">
+          {/* サムネ（ある時だけ） */}
+          {thumb && (
+            <div className="relative w-full aspect-[16/5]">
+              <Image
+                src={thumb}
+                alt=""
+                fill
+                sizes="(max-width: 640px) 100vw, 640px"
+                className="object-cover"
+                priority={false}
+              />
+              {/* 写真を主張させすぎない薄膜 */}
+              <div className="absolute inset-0 bg-white/20" />
+            </div>
+          )}
+
+          <div className="p-5">
+            <div className="text-[12px] text-zinc-500">現在の旅</div>
+            <div className="mt-1 text-[15px] font-semibold text-zinc-900">
+              {title}
+            </div>
           </div>
-          {/* <div className="mt-2 text-[12px] text-zinc-500">
-            最終更新: たった今
-          </div> */}
         </Card>
       </Link>
 

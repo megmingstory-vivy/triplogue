@@ -151,7 +151,7 @@ export default function PinBottomSheet({
       <div className="relative w-full rounded-t-2xl bg-white p-6 shadow-lg">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-medium">現在地にピン</h2>
-          <CloseButton onClick={onClose} label="close modal" />
+          <CloseButton onClick={onClose} />
         </div>
 
         <div className="mt-4 space-y-4">

@@ -448,7 +448,10 @@ async def import_photos(
                     sb.storage.from_("photos").upload(
                         path=display_key,
                         file=jpeg_bytes,
-                        file_options={"content-type": "image/jpeg"},
+                        file_options={
+                            "content-type": "image/jpeg",
+                            "cache-control": "31536000",
+                        },
                     )
 
                     # 変換後URLは自前で組む
@@ -465,7 +468,10 @@ async def import_photos(
                 sb.storage.from_("photos").upload(
                     path=w1200_key,
                     file=w1200_bytes,
-                    file_options={"content-type": "image/jpeg"},
+                    file_options={
+                        "content-type": "image/jpeg",
+                        "cache-control": "31536000",
+                    },
                 )
             except Exception as e:
                 logger.error("w1200 generation/upload failed: %s", e)

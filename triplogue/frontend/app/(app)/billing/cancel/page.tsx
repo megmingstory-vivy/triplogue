@@ -42,7 +42,7 @@ export default function BillingCancelPage() {
           ].join(" ")}
         >
           {/* 文章だけ左余白（successと同じ） */}
-          <div className="pl-3 sm:pl-4 py-2">
+          <div className="pl-3 text-center">
             <p className="text-[11px] tracking-wide text-zinc-400">
               Stripeより戻りました
             </p>

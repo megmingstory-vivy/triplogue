@@ -142,7 +142,7 @@ export default function BillingSuccessPage() {
             cardPadding,
           ].join(" ")}
         >
-          <div className="pl-3 sm:pl-4 py-2">
+          <div className="pl-3 text-center">
             <p className="text-[11px] tracking-wide text-zinc-400">
               Stripeより戻りました
             </p>
@@ -188,7 +188,7 @@ export default function BillingSuccessPage() {
           {/* active: 完了表示 + 続ける */}
           {phase === "active" && (
             <>
-              <div className="mt-6 flex items-center gap-2 text-sm text-zinc-700">
+              <div className="mt-6 flex items-center justify-center gap-2 text-sm text-zinc-700">
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-zinc-300">
                   <svg
                     viewBox="0 0 24 24"

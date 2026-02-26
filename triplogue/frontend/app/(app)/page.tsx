@@ -38,6 +38,21 @@ type Trip = {
 // POST /api/trips 用（tripは必ずある）
 type CreateTripResponse = { trip: Trip };
 
+// helper(w1200)
+function isHttpUrl(s: string) {
+  return /^https?:\/\//i.test(s);
+}
+
+function toPhotosPublicUrlIfKey(s: string) {
+  if (!s) return s;
+  if (isHttpUrl(s)) return s;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!base) return s;
+  return `${base.replace(/\/$/, "")}/storage/v1/object/public/photos/${s.replace(
+    /^\//,
+    "",
+  )}`;
+}
 //-----------------------//
 //        TOPページ
 //-----------------------//
@@ -258,7 +273,8 @@ function ActiveTrip({
   onImportPhotos: () => void;
 }) {
   const title = trip.title ?? "旅";
-  const thumb = trip.thumbnail_url_w1200 ?? trip.thumbnail_url ?? null;
+  const thumbRaw = trip.thumbnail_url_w1200 ?? trip.thumbnail_url ?? null; // w1200優先
+  const thumb = thumbRaw ? toPhotosPublicUrlIfKey(thumbRaw) : null;
 
   return (
     <div className="space-y-4">
@@ -273,7 +289,7 @@ function ActiveTrip({
                 fill
                 sizes="(max-width: 640px) 100vw, 640px"
                 className="object-cover"
-                priority={false}
+                priority={true} // LCP
               />
               {/* 写真を主張させすぎない薄膜 */}
               <div className="absolute inset-0 bg-white/20" />

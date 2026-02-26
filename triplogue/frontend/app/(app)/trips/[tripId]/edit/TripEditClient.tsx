@@ -37,6 +37,21 @@ import { formatPinLabelForCard } from "./_components/pinTimeLabel";
 import TripTitleInlineEditor from "./_components/TripTitleInlineEditor";
 import { useModalQueryParam } from "./_components/useModalQueryParam";
 
+function isHttpUrl(s: string) {
+  return /^https?:\/\//i.test(s);
+}
+
+function toPhotosPublicUrlIfKey(s: string) {
+  if (!s) return s;
+  if (isHttpUrl(s)) return s;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!base) return s;
+  return `${base.replace(/\/$/, "")}/storage/v1/object/public/photos/${s.replace(
+    /^\//,
+    "",
+  )}`;
+}
+
 export default function TripEditClient({
   tripId: _tripId,
 }: {
@@ -576,9 +591,12 @@ export default function TripEditClient({
                     {/* photo  */}
                     <div className="mt-3 w-full">
                       <div className="relative w-full aspect-[16/9] bg-zinc-100">
-                        {pin.photo_url ? (
+                        {(pin as any).photo_key_w1200 || pin.photo_url ? (
                           <img
-                            src={pin.photo_url}
+                            src={toPhotosPublicUrlIfKey(
+                              (pin.photo_key_w1200 as string) ||
+                                (pin.photo_url as string),
+                            )}
                             alt=""
                             className="h-full w-full object-cover"
                             loading="lazy"

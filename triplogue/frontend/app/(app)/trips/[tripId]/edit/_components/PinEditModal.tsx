@@ -15,6 +15,21 @@ import PinActionMenu from "./PinActionMenu";
 import PinTimeAccordion from "./PinTimeAccordion";
 import { formatPinLabelForModal } from "./pinTimeLabel";
 
+function isHttpUrl(s: string) {
+  return /^https?:\/\//i.test(s);
+}
+
+//-- w-1200 ---
+function toPhotosPublicUrlIfKey(s: string) {
+  if (!s) return s;
+  if (isHttpUrl(s)) return s;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!base) return s;
+  return `${base.replace(/\/$/, "")}/storage/v1/object/public/photos/${s.replace(
+    /^\//,
+    "",
+  )}`;
+}
 //---------------------//
 //        Props        //
 //---------------------//
@@ -125,12 +140,14 @@ export default function PinEditModal({
             }}
           />
 
-          {/* photo */}
+          {/* photo(w-1200優先) */}
           <div className="overflow-hidden rounded-sm bg-zinc-100">
             <div className="relative aspect-[16/9] w-full">
-              {pin?.photo_url ? (
+              {pin?.photo_key_w1200 || pin?.photo_url ? (
                 <Image
-                  src={pin.photo_url}
+                  src={toPhotosPublicUrlIfKey(
+                    pin.photo_key_w1200 || pin.photo_url || "",
+                  )}
                   alt=""
                   fill
                   sizes="(max-width: 520px) 92vw, 520px"

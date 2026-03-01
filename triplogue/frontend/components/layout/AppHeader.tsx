@@ -1,3 +1,5 @@
+// frontend/components/layout/AppHeader.tsx
+
 "use client";
 
 import { Menu } from "lucide-react";

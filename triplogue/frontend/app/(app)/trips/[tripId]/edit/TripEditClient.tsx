@@ -448,6 +448,11 @@ export default function TripEditClient({
         selectedPinId={selectedPinId}
         // 選択ピンをクリック → 写真つきモーダルを開く
         onPinClick={(pinId) => {
+          // MapPanel は「選択解除」で null を渡す可能性がある
+          if (!pinId) {
+            setSelectedPinId(null);
+            return;
+          }
           // ① 地図ラベル・中心移動用に「選択」を更新
           setSelectedPinId(pinId);
 

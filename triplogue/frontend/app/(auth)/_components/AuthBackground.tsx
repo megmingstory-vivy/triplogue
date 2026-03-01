@@ -4,9 +4,17 @@ import type { ReactNode } from "react";
 
 type Props = {
   children: ReactNode;
+  overlay?: number; // 0.82〜0.92 推奨
+  dimTop?: boolean;
+  tint?: { r: number; g: number; b: number };
 };
 
-export default function AuthBackground({ children }: Props) {
+export default function AuthBackground({
+  children,
+  overlay = 0.9,
+  tint = { r: 243, g: 241, b: 236 },
+  dimTop = false,
+}: Props) {
   return (
     <div className="relative min-h-screen overflow-hidden">
       {/* 背景画像 */}

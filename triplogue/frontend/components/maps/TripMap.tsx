@@ -170,7 +170,7 @@ export default function TripMap({
                       </div>
                     ) : (
                       <div className="mt-1 text-[12px] leading-5 text-zinc-400">
-                        ひとことを追加できます
+                        ひとことメモを追加できます
                       </div>
                     )}
                   </div>

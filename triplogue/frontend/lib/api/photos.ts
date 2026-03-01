@@ -6,15 +6,12 @@
 // 3.作られたpin情報を受け取る
 // Storageアップロードはここではやっていない。“ピン生成係への依頼窓口”
 
-import type { UploadedPhoto } from "@/lib/photo/uploadToStorage";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
-type UploadedPhotoWithPath = UploadedPhoto & { storage_path?: string | null };
-
-function getStoragePath(p: UploadedPhoto): string | null {
-  const maybe = p as UploadedPhotoWithPath;
-  return maybe.storage_path ?? null;
-}
+type UploadedPhotoWithPath = {
+  public_url: string;
+  storage_path?: string | null;
+};
 
 type ImportResponse = {
   created_pin_ids: string[]; // 何個成功したか

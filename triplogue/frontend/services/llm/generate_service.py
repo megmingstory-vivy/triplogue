@@ -15,9 +15,9 @@ from typing import Any
 
 from services.llm.client import get_openai_client, load_llm_config
 from services.llm.prompts import (
-    SYSTEM_PROMPT,
     DEVELOPER_PROMPT,
     FIXED_UNPLACED_SENTENCE,
+    SYSTEM_PROMPT,
     build_feedback_developer_message,
 )
 
@@ -29,7 +29,7 @@ class LLMValidationError(Exception):
         self.last_text = last_text
 
 
-# MVP用：まずは“高確率で混ざるやつ”だけ禁則にするのがおすすめ
+# MVP用：まずは“高確率で混ざるやつ”だけ禁則にする
 FORBIDDEN_PHRASES = [
     "だから",
     "結果的に",
@@ -129,7 +129,7 @@ def generate_trip_text(
             timeout=cfg.timeout_seconds,
         )
 
-        # SDKには output_text helper がある（便利） :contentReference[oaicite:2]{index=2}
+        # SDKには output_text helper がある :contentReference[oaicite:2]{index=2}
         text = (resp.output_text or "").strip()
         last_text = text
 
@@ -139,5 +139,5 @@ def generate_trip_text(
 
         last_violations = violations
 
-    # 3回ともダメなら失敗
-    raise LLMValidationError(violations=last_violations, last_text=last_text)
+    # 3回ともダメならとりあえず出す
+    return GenerateResult(text=last_text, attempt_count=max_attempts)

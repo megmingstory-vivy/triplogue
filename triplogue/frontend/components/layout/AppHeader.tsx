@@ -6,7 +6,7 @@ import Link from "next/link";
 type Props = {
   title: string;
   onMenuClick?: () => void;
-  showBrand?: boolean; // Triplogueリンクを出すか（デフォルトtrue）
+  showBrand?: boolean;
 };
 
 export default function AppHeader({
@@ -15,9 +15,9 @@ export default function AppHeader({
   showBrand = true,
 }: Props) {
   return (
-    <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/70 backdrop-blur">
-      <div className="pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-[680px] items-center gap-3 px-4 lg:px-6">
+    <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/70 backdrop-blur h-[calc(70px+env(safe-area-inset-top))]">
+      <div className="flex h-full items-end px-4">
+        <div className="flex h-14 w-full items-center gap-3">
           {/* Menu */}
           {onMenuClick ? (
             <button
@@ -29,12 +29,11 @@ export default function AppHeader({
               <Menu className="h-5 w-5" />
             </button>
           ) : (
-            // メニューが無いページでもタイトル位置がズレないように空枠
             <div className="h-9 w-9" aria-hidden="true" />
           )}
 
           {/* Brand + Title */}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {showBrand ? (
               <div className="flex items-baseline gap-1">
                 <Link
@@ -46,7 +45,7 @@ export default function AppHeader({
 
                 {title && (
                   <>
-                    <span className="mx-1 text-zinc-300 opacity-60 select-none">
+                    <span className="mx-1 select-none text-zinc-300 opacity-60">
                       ｜
                     </span>
                     <h1 className="truncate text-[15px] font-semibold text-zinc-900">
@@ -63,6 +62,9 @@ export default function AppHeader({
               )
             )}
           </div>
+
+          {/* 右側に何か置く将来用） */}
+          {/* <div className="h-9 w-9" /> */}
         </div>
       </div>
     </header>

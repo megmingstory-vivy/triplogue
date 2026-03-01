@@ -107,7 +107,7 @@ export default function TripsClient() {
         )}
 
         {/* 旅タイトル作成 */}
-        {trips.map((trip) => {
+        {trips.map((trip, index) => {
           const month = toMonthLabel(trip.started_at);
           const displayTitle = trip.title ?? (month ? `${month}の旅` : "旅");
 
@@ -119,6 +119,7 @@ export default function TripsClient() {
               dateLabel={month}
               thumbnailUrl={trip.thumbnail_url ?? null}
               status={toUIStatus(trip)}
+              priority={index === 0} // LCP(1番上のカードを最優先)
             />
           );
         })}

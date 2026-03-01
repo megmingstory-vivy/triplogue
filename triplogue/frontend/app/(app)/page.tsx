@@ -131,7 +131,7 @@ export default function HomePage() {
   };
 
   return (
-    <PageContainer className="flex flex-col">
+    <PageContainer className="flex min-h-[100dvh] flex-col pb-[calc(20px+env(safe-area-inset-bottom))]">
       {/* 説明文 */}
       <header className="pt-4">
         <p className="pl-3 text-[13px] text-zinc-500">
@@ -169,7 +169,7 @@ export default function HomePage() {
       </section>
 
       {/* 固定フッター */}
-      <footer className="absolute bottom-0 left-0 right-0 pb-5 pr-5 flex justify-end">
+      <footer className="absolute bottom-0 left-0 right-0 pb-10 pr-8 flex justify-end">
         <SubLink href="/trips">過去の旅を見る</SubLink>
       </footer>
 

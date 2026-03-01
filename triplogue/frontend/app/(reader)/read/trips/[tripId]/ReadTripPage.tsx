@@ -254,9 +254,11 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
       <div ref={topRef} />
 
       {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-zinc-200/60 bg-white/70 backdrop-blur">
-        <div className="mx-auto flex h-12 max-w-[640px] items-center px-4 sm:px-6">
-          <BackButton onClick={() => router.push("/trips")} />
+      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/70 backdrop-blur h-[calc(70px+env(safe-area-inset-top))]">
+        <div className="flex h-full items-end px-4 sm:px-6">
+          <div className="mx-auto flex h-14 w-full max-w-[640px] items-center gap-3">
+            <BackButton onClick={() => router.push("/trips")} />
+          </div>
         </div>
       </header>
 
@@ -381,7 +383,6 @@ export default function ReadTripPage({ tripId }: { tripId: string }) {
         </section>
 
         {/* Bottom CTA */}
-        {/* Bottom CTA */}
         <div className="fixed inset-x-0 bottom-0 z-20 bg-white/85 backdrop-blur">
           <div className="mx-auto max-w-[640px] px-5 pb-6 pt-3 sm:px-6">
             <div className="border-t border-zinc-200 pt-4 space-y-2">
@@ -442,7 +443,7 @@ function PageBoot() {
   return (
     <div className="min-h-dvh bg-white text-zinc-900">
       {/* header placeholder */}
-      <div className="h-12 border-b border-zinc-200/60" />
+      <div className="h-[calc(70px+env(safe-area-inset-top))] border-b border-zinc-200" />
 
       <main className="mx-auto max-w-[640px] px-5 pt-6 sm:px-6">
         <div className="animate-pulse space-y-5">

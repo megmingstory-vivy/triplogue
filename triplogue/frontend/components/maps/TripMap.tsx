@@ -1,9 +1,10 @@
 "use client";
 
+import CloseButton from "@/components/ui/CloseButton";
 import {
   GoogleMap,
-  InfoWindow,
   Marker,
+  OverlayView,
   useJsApiLoader,
 } from "@react-google-maps/api";
 import { useMemo } from "react";
@@ -41,15 +42,14 @@ type TripMapProps = {
   pins: Pin[];
   onMapClick?: (coords: { lat: number; lng: number }) => void;
 
-  // ★MapPanelに合わせる
-  onPinClick?: (pinId: string) => void;
+  onPinClick?: (pinId: string | null) => void;
 
   selectedPinId?: string | null;
 
-  // ★マーカーのドラッグ終了で座標を返す
+  // マーカーのドラッグ終了で座標を返す
   onPinDragEnd?: (pinId: string, coords: { lat: number; lng: number }) => void;
 
-  // ★任意：編集画面だけドラッグ可能にしたいならフラグで制御
+  // 編集画面だけドラッグ可能にしたいならフラグで制御
   draggableMarkers?: boolean;
 };
 
@@ -98,10 +98,16 @@ export default function TripMap({
         center={center}
         zoom={12}
         onClick={(e) => {
+          // まず選択中ピンを閉じる
+          onPinClick?.(null);
+
           if (!onMapClick) return;
+
           const lat = e.latLng?.lat();
           const lng = e.latLng?.lng();
-          if (lat != null && lng != null) onMapClick({ lat, lng });
+          if (lat != null && lng != null) {
+            onMapClick({ lat, lng });
+          }
         }}
         options={{
           mapId,
@@ -138,29 +144,46 @@ export default function TripMap({
             />
           ))}
 
-        {/* ★選択中ピンだけラベルを常時表示 */}
+        {/* 選択中ピンのカード（OverlayView） */}
         {selectedPin &&
         Number.isFinite(selectedPin.lat) &&
         Number.isFinite(selectedPin.lng) ? (
-          <InfoWindow
-            key={selectedPin.id} // ★選択が変わったらInfoWindowを作り直す
+          <OverlayView
             position={{ lat: selectedPin.lat, lng: selectedPin.lng }}
-            options={{
-              pixelOffset: new google.maps.Size(0, -36), // ピンの上に浮かせる
-              disableAutoPan: true, // 地図が勝手に動かない
-            }}
+            mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET} // クリックを拾えるpane
+            getPixelPositionOffset={(w, h) => ({
+              x: -(w / 2), // 中央揃え
+              y: -(h + 44), // ピンの上に浮かせる（調整値）
+            })}
           >
-            <div style={{ maxWidth: 220 }}>
-              <div style={{ fontWeight: 700, lineHeight: 1.2 }}>
-                {selectedPin.location_name ?? "場所未設定"}
-              </div>
-              {selectedPin.one_liner ? (
-                <div style={{ fontSize: 12, opacity: 0.9 }}>
-                  {selectedPin.one_liner}
+            <div className="pointer-events-auto">
+              <div className="min-w-[220px] max-w-[260px] rounded-2xl border border-zinc-200 bg-white/95 shadow-lg backdrop-blur px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[14px] font-semibold text-zinc-900">
+                      {selectedPin.location_name ?? "場所を記録できます"}
+                    </div>
+
+                    {selectedPin.one_liner ? (
+                      <div className="mt-1 line-clamp-2 text-[12px] leading-5 text-zinc-600">
+                        {selectedPin.one_liner}
+                      </div>
+                    ) : (
+                      <div className="mt-1 text-[12px] leading-5 text-zinc-400">
+                        ひとことメモを追加できます
+                      </div>
+                    )}
+                  </div>
+
+                  {/* CloseButton を使うのがおすすめ */}
+                  <CloseButton
+                    onClick={() => onPinClick?.(null)}
+                    className="h-8 w-8 text-zinc-500 hover:bg-zinc-100"
+                  />
                 </div>
-              ) : null}
+              </div>
             </div>
-          </InfoWindow>
+          </OverlayView>
         ) : null}
       </GoogleMap>
     </div>

@@ -68,10 +68,7 @@ def _validate_output(text: str, *, has_unplaced_photos: bool) -> list[str]:
     # -------------------------
     SPECULATION_PATTERNS = [
         r"かもしれない",
-        r"だろうか",
-        r"だろう",
-        r"ように",
-        r"みたい",
+        r"ように見える",
         r"と思う",
         r"気がする",
     ]
@@ -96,8 +93,8 @@ def _validate_output(text: str, *, has_unplaced_photos: bool) -> list[str]:
     # -------------------------
     for p in FORBIDDEN_PHRASES:
         if p in text:
-            violations.append(f"禁止語/禁止表現が含まれている: 「{p}」")
-            break
+            violations.append(f"禁止語/禁止表現: 「{p}」")
+    # breakしない
 
     # -------------------------
     # 固定文チェック
@@ -187,7 +184,15 @@ def generate_trip_text(
         if not violations:
             return GenerateResult(text=text, attempt_count=attempt)
 
+        print("---- LLM VALIDATION FAILED ----")
+        print("attempt:", attempt)
+        print("violations:", violations)
+        print("last_text preview:", text[:800])
+        print("--------------------------------")
+
         last_violations = violations
 
+    print("FINAL violations:", last_violations)
+    print("FINAL last_text preview:", last_text[:800])
     # 3回ともダメなら失敗
     raise LLMValidationError(violations=last_violations, last_text=last_text)

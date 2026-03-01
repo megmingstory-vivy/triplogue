@@ -56,7 +56,7 @@ export async function uploadPhotosToStorage(args: {
     const { error } = await supabase.storage.from(BUCKET).upload(key, file, {
       upsert: false,
       contentType: file.type || "image/jpeg",
-      cacheControl: "3600",
+      cacheControl: "31536000",
     });
 
     if (error) {

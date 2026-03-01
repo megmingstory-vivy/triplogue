@@ -49,16 +49,16 @@ export default function TripsClient() {
 
   //--- 旅終了トースト用 archived=1 を検知 ---//
   useEffect(() => {
-    if (searchParams.get("archived") === "1") {
-      setToastMessage("旅を終了しました");
-      setToastVisible(true);
+    if (searchParams.get("archived") !== "1") return;
 
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("archived");
-      const qs = params.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    }
-  }, []);
+    setToastMessage("旅を終了しました");
+    setToastVisible(true);
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("archived");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [searchParams, router, pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,7 +107,7 @@ export default function TripsClient() {
         )}
 
         {/* 旅タイトル作成 */}
-        {trips.map((trip) => {
+        {trips.map((trip, index) => {
           const month = toMonthLabel(trip.started_at);
           const displayTitle = trip.title ?? (month ? `${month}の旅` : "旅");
 
@@ -119,6 +119,7 @@ export default function TripsClient() {
               dateLabel={month}
               thumbnailUrl={trip.thumbnail_url ?? null}
               status={toUIStatus(trip)}
+              priority={index === 0} // LCP(1番上のカードを最優先)
             />
           );
         })}

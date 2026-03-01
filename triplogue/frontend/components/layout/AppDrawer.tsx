@@ -84,15 +84,21 @@ export default function AppDrawer({
         ].join(" ")}
       >
         {/* ヘッダー */}
-        <div className="flex items-center justify-between border-b px-4 py-3">
-          <div className="text-[17px] text-[#4A443B] font-jenson font-light tracking-[0.03em]">
-            Triplogue
+        <div className="border-b border-zinc-200">
+          <div className="h-[calc(70px+env(safe-area-inset-top))]">
+            <div className="flex h-full items-end px-4">
+              <div className="flex h-14 w-full items-center justify-between">
+                <div className="text-[17px] text-[#4A443B] font-jenson font-light tracking-[0.03em]">
+                  Triplogue
+                </div>
+                <CloseButton onClick={onClose} />
+              </div>
+            </div>
           </div>
-          <CloseButton onClick={onClose} />
         </div>
 
-        {/* ナビ + フッター（ログアウト固定） */}
-        <div className="flex h-[calc(100%-52px)] flex-col">
+        {/* ナビ + フッター */}
+        <div className="flex h-[calc(100%-70px-env(safe-area-inset-top))] flex-col">
           <nav className="px-3 py-2">
             <SectionTitle>旅</SectionTitle>
 
@@ -140,7 +146,7 @@ export default function AppDrawer({
           </nav>
 
           {/* ログアウト（下固定） */}
-          <div className="mt-auto border-t p-3">
+          <div className="mt-auto border-t p-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
             <button
               type="button"
               onClick={() => {

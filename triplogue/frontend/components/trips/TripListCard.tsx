@@ -1,11 +1,11 @@
 // components\trips\TripListCard.tsx
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-
 import Card from "@/components/ui/Card";
 import { ChevronRight } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useMemo } from "react";
 
 type TripStatusUI = "readable" | "waiting" | "active" | "needs_update";
 
@@ -16,6 +16,7 @@ export type TripListCardProps = {
   thumbnailUrl: string | null;
   status: TripStatusUI;
   created_at?: string | null;
+  priority?: boolean;
 };
 
 function badgeFor(status: TripStatusUI) {
@@ -70,12 +71,29 @@ export default function TripListCard({
   dateLabel,
   thumbnailUrl,
   status,
+  priority = false,
 }: TripListCardProps) {
   const badge = badgeFor(status);
   const cta = ctaFor(status);
   const href = hrefFor(id, status);
 
   const hasThumb = Boolean(thumbnailUrl);
+
+  // キャッシュ
+  const thumbSrc = useMemo(() => {
+    if (!thumbnailUrl) return null;
+
+    // すでにフルURLならそのまま
+    if (/^https?:\/\//i.test(thumbnailUrl)) {
+      return thumbnailUrl;
+    }
+
+    // key（w1200/xxx.jpg）の場合は public URL に変換
+    const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!base) return null;
+
+    return `${base.replace(/\/$/, "")}/storage/v1/object/public/photos/${thumbnailUrl}`;
+  }, [thumbnailUrl]);
 
   return (
     <Link href={href} className="block">
@@ -107,12 +125,12 @@ export default function TripListCard({
           {hasThumb && (
             <div className="relative w-full aspect-[16/9]">
               <Image
-                src={thumbnailUrl as string}
+                src={thumbSrc as string}
                 alt=""
                 fill
                 sizes="(max-width: 640px) 100vw, 640px"
                 className="object-cover"
-                priority={false}
+                priority={priority}
               />
             </div>
           )}

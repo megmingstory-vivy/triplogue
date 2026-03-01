@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from supabase import Client
 
 from app.dep.auth import get_current_user
+from app.services.llm.generate_service import LLMValidationError
 from app.services.trip_service import generate_from_trip_data
 
 router = APIRouter(prefix="/api/trips", tags=["Trips"])
@@ -376,10 +377,33 @@ def generate_trip(
         raise HTTPException(status_code=500, detail="Failed to fetch pins")
 
     pins = getattr(pins_res, "data", None) or []
-    generated_text = generate_from_trip_data(trip, pins)
-    # 下記、上記へ差しかえ2/18さいとみ
-    # generated_text = f"Dummy summary for trip {trip_id} ({len(pins)} pins)"
+
+    # ✅ ここで LLMValidationError を捕まえて 422 で返す
+    try:
+        generated_text = generate_from_trip_data(trip, pins)
+    except LLMValidationError as e:
+        # 必要ならログにも出す（デバッグ用）
+        traceback.print_exc()
+        print("LLM violations:", e.violations)
+        print("LLM last_text preview:", (e.last_text or "")[:800])
+
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "LLM output violated constraints",
+                "violations": e.violations,
+                # フロントで確認しやすいようにプレビューだけ返す（不要なら消してOK）
+                "last_text_preview": (e.last_text or "")[:800],
+            },
+        )
+
     generated_at = _now_iso()
+
+    # pins = getattr(pins_res, "data", None) or []
+    # generated_text = generate_from_trip_data(trip, pins)
+    # # 下記、上記へ差しかえ2/18さいとみ
+    # # generated_text = f"Dummy summary for trip {trip_id} ({len(pins)} pins)"
+    # generated_at = _now_iso()
 
     # 6) 保存
     try:

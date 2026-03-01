@@ -1,26 +1,29 @@
 // app/(auth)/_components/AuthBackground.tsx
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 type Props = {
   children: ReactNode;
   overlay?: number; // 0.82〜0.92 推奨
-  dimTop?: boolean; // 上部だけ少し読みやすくする（welcome向け）
+  dimTop?: boolean;
   tint?: { r: number; g: number; b: number };
 };
 
 export default function AuthBackground({
   children,
-  overlay = 0.9, // ← デフォルトはフォーム向けに
+  overlay = 0.9,
   tint = { r: 243, g: 241, b: 236 },
   dimTop = false,
 }: Props) {
   return (
     <div className="relative min-h-screen overflow-hidden">
       {/* 背景画像 */}
-      <img
+      <Image
         src="/images/entry-bg.jpg"
         alt=""
-        className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_18%]"
+        fill
+        priority
+        className="absolute inset-0 -z-20 object-cover object-[50%_18%]"
       />
 
       {/* ベースのオーバーレイ */}

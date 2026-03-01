@@ -22,7 +22,7 @@ export default function MapPanel({
   onMapClick?: (coords: { lat: number; lng: number }) => void;
   onPinDragEnd?: (pinId: string, coords: { lat: number; lng: number }) => void;
   selectedPinId?: string | null;
-  onPinClick?: (pinId: string) => void;
+  onPinClick?: (pinId: string | null) => void;
   overlay?: React.ReactNode;
 }) {
   return (
@@ -32,7 +32,7 @@ export default function MapPanel({
         onMapClick={onMapClick}
         onPinDragEnd={onPinDragEnd}
         selectedPinId={selectedPinId}
-        onPinClick={onPinClick}
+        onPinClick={(pinId) => onPinClick?.(pinId)}
         draggableMarkers={true}
       />
 

@@ -27,27 +27,14 @@ export default function WelcomeClient() {
       {/* 上寄せブロック */}
       <div className="mx-auto w-full max-w-sm pt-[30vh]">
         <div className="flex flex-col items-center text-center drop-shadow-[0_2px_16px_rgba(0,0,0,0.08)]">
-          {/* <svg
-            width="32"
-            height="14"
-            viewBox="0 0 32 14"
-            className="text-[#2F3438]"
-          >
-            <path
-              d="M4 9 Q16 5 28 9"
-              stroke="currentColor"
-              strokeWidth="1"
-              fill="none"
-              strokeLinecap="round"
-            />
-          </svg> */}
-
           <h1 className="text-[#4A443B] font-jenson font-light text-[28px] tracking-[0.03em]">
             Triplogue
           </h1>
 
-          <p className="mt-2 text-[15px] leading-relaxed text-[#5B5852]">
-            あなたの旅を、ひとつの物語に。
+          <p className="mt-2 text-[15px] leading-relaxed text-[#5B5852] leading-loose">
+            数ヶ月後、 数年後、 あの旅を思い出すとき
+            <br />
+            文章があなたを静かに導く。
           </p>
         </div>
       </div>
@@ -78,3 +65,4 @@ export default function WelcomeClient() {
     </div>
   );
 }
+// [#5B5852]

@@ -109,6 +109,7 @@ export type Pin = {
   time_bucket: "morning" | "afternoon" | "evening" | "night" | null;
   occurred_at: string | null;
   created_at: string;
+  photo_key_w1200?: string | null;
 };
 
 async function getAccessToken(): Promise<string> {

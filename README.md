@@ -1,10 +1,137 @@
-# TeamB_Triplogue
+# Triplogue
 
-Triplogue は、旅の写真・位置情報・メモをもとに
+Triplogue は、旅の **写真・位置情報・メモ** をもとに
+**旅を文章として再構成する Web アプリケーション**です。
 
-文章として旅を再構成する Web アプリケーションです。
+旅を「記録する」のではなく
+**あとから「読む」体験を提供すること**を目的としています。
 
-## 必要環境
+<br>
+
+## 📷 Demo
+
+Triplogue の主要画面
+
+| Login                                         | Top                                         |
+| --------------------------------------------- | ------------------------------------------- |
+| <img src="docs/images/login.png" width="400"> | <img src="docs/images/top.png" width="400"> |
+
+| Trips                                         | Plan                                         |
+| --------------------------------------------- | -------------------------------------------- |
+| <img src="docs/images/trips.png" width="400"> | <img src="docs/images/plan.png" width="400"> |
+
+| Photo Import                                         | Pin Edit                                         |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| <img src="docs/images/photo_import.png" width="400"> | <img src="docs/images/pin_edit.png" width="400"> |
+
+| Trip Edit                                         | Read                                         |
+| ------------------------------------------------- | -------------------------------------------- |
+| <img src="docs/images/trip_edit.png" width="400"> | <img src="docs/images/read.png" width="400"> |
+
+<br>
+
+## 🏗 Architecture
+
+```mermaid
+flowchart LR
+  User --> NextJS["Next.js (Frontend)"]
+  NextJS --> API["Next.js API Routes"]
+
+  API --> SupabaseDB["Supabase DB"]
+  API --> Storage["Supabase Storage"]
+  API --> Auth["Supabase Auth"]
+
+  API --> OpenAI["OpenAI API"]
+  API --> Stripe["Stripe API"]
+
+  NextJS --> Maps["Google Maps API"]
+```
+
+Triplogueは以下の構成で動作します。
+
+- **Next.js**
+  UI + API Routes
+- **Supabase**
+  - Auth
+  - PostgreSQL
+  - Storage
+- **OpenAI**
+  - 旅文章生成
+- **Stripe**
+  - サブスクリプション管理
+
+  <br>
+
+## 📚 Documentation
+
+詳細設計は `docs/` にまとめています。
+
+| Document                                                          | Description          |
+| ----------------------------------------------------------------- | -------------------- |
+| [Concept](docs/product/concept.md)                                | プロダクトコンセプト |
+| [User Flow](docs/product/user-flow.md)                            | ユーザー体験         |
+| [System Architecture](docs/architecture/system-architecture.md)   | システム構成         |
+| [API Specification](docs/architecture/api-spec.md)                | API設計              |
+| [Database Schema](docs/architecture/db-schema.md)                 | DB設計               |
+| [Subscription Control](docs/architecture/subscription-control.md) | 課金仕様             |
+
+<br>
+
+👉 **[Docs Index(目次)](docs/README.md)**
+
+<br>
+
+## 🧩 Tech Stack
+
+### Frontend
+
+- Next.js
+- TypeScript
+
+### Backend
+
+- FastAPI
+- Supabase
+
+### Infrastructure
+
+- Supabase (Auth / PostgreSQL / Storage)
+- Stripe (Subscription)
+- OpenAI API (文章生成)
+
+<br>
+
+## 📁 Project Structure
+
+```text
+TeamB_Triplogue
+│
+├ frontend
+│   └ Next.js application
+│
+├ backend
+│   └ FastAPI server
+│
+├ docs
+│   ├ product
+│   │   ├ concept.md
+│   │   └ user-flow.md
+│   │
+│   ├ architecture
+│   │   ├ system-architecture.md
+│   │   ├ api-spec.md
+│   │   ├ db-schema.md
+│   │   └ subscription-control.md
+│   │
+│   └ development
+│       └ github-workflow.md
+│
+└ README.md
+```
+
+<br>
+
+## ⚙️ Requirements
 
 - Node.js v18+
 - npm
@@ -13,24 +140,25 @@ Triplogue は、旅の写真・位置情報・メモをもとに
 
 <br>
 
-# セットアップ
+## 🚀 Setup
 
-## 1. リポジトリ取得
+### 1. Clone Repository
 
 ```bash
-gitclone <repository-url>cd TeamB_Triplogue
+git clone <repository-url>
+cd TeamB_Triplogue
 ```
 
 <br>
 
-# Frontend 起動
+## Frontend
 
-```bash
+```
 cd frontend
 npm install
 ```
 
-### 環境変数
+### Environment Variables
 
 `frontend/.env.local`
 
@@ -40,9 +168,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=Publishable key
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
 ```
 
-### 起動
+### Start
 
-```bash
+```
 npm run dev
 ```
 
@@ -50,13 +178,13 @@ npm run dev
 
 <br>
 
-# Backend 起動
+## Backend
 
-```bash
+```
 cd backend
 ```
 
-### 環境変数
+### Environment Variables
 
 `backend/.env`
 
@@ -66,47 +194,68 @@ SUPABASE_SERVICE_ROLE_KEY=Secret key
 SUPABASE_ANON_KEY=ANON_KEY
 ```
 
-### 起動
+### Start
 
-```bash
-docker compose up --build
+```
+docker compose up--build
 ```
 
 → http://localhost:8000/docs
 
 <br>
 
-# Code Quality
+## 🔍 Development Utilities
 
-本プロジェクトでは Ruff + pre-commit を使用しています。
+### Trip Read Page Query Parameters
 
-### 初回のみ
+開発用に状態を切り替えるクエリ。
 
-Mac:
+| Query         | Meaning      |
+| ------------- | ------------ |
+| `?sub=1`      | 加入者モード |
+| `?sub=0`      | 未加入モード |
+| `?online=0`   | オフライン   |
+| `?exifless=1` | EXIFなし写真 |
 
-```bash
-python3 -m pip install pre-commit
-python3 -m pre_commit install
+Example
+
 ```
-
-Windows:
-
-```powershell
-py-m pip install pre-commit
-py-m pre_commit install
+http://localhost:3000/read/trips/[tripId]?sub=1
 ```
-
-以降は通常通り `git commit` するだけで自動チェックされます。
 
 <br>
 
-# ブランチ命名規則
+## 🧹 Code Quality
+
+本プロジェクトでは **Ruff + pre-commit** を使用しています。
+
+### 初回セットアップ
+
+**Mac**
+
+```
+python3-m pip install pre-commit
+python3-m pre_commit install
+```
+
+**Windows**
+
+```
+py-mpipinstallpre-commit
+py-mpre_commitinstall
+```
+
+以降は `git commit` 時に自動チェックされます。
+
+<br>
+
+## 🌿 Branch Naming
 
 ```
 <type>/<verb-kebab-case>
 ```
 
-例:
+Example
 
 ```
 feature/login-page
@@ -116,108 +265,107 @@ chore/add-ruff
 
 <br>
 
-## 注意
+## ⚠️ Notes
 
 - `.env` は Git 管理されません
 - DB変更は `supabase/migrations` に追加すること
-- Supabase Studio から直接変更しない
+- Supabase Studio から直接変更しないこと
 
 <br>
 
-## 🔍 Trip Read Page 確認用クエリ
+## 💳 Stripe CLI Setup
 
-開発中は以下のURLクエリで状態を切り替えできます。
+### Windows
 
-| クエリ        | 意味             |
-| ------------- | ---------------- |
-| `?sub=1`      | 加入者モード     |
-| `?sub=0`      | 未加入モード     |
-| `?online=0`   | オフライン状態   |
-| `?exifless=1` | EXIFなし写真あり |
+1. Stripe CLI ダウンロード
 
-例：
+   https://github.com/stripe/stripe-cli/releases
 
-http://localhost:3000/read/trips/[tripId]?sub=1
+2. 確認
 
+```
+.\stripe--version
+```
 
-# 2/23 stripe使用方法
-🪟 Windows の場合
-① Stripe CLI ダウンロード
+1. ログイン
 
-https://github.com/stripe/stripe-cli/releases
+```
+.\stripelogin
+```
 
-stripe_X.X.X_windows_x86_64.zip をダウンロード
-解凍して triplogue直下 に置く
+1. Webhook転送
 
-例：
+```
+.\stripelisten--forward-tolocalhost:8000/api/stripe/webhook
+```
 
-C:\TeamB_Triplogue\triplogue\stripe.exe
-② インストール確認
+1. `backend/.env` に追加
 
-⚠ Windowsはこうです：
-
-.\stripe --version
-
-※ stripe --version ではなく . \stripe
-
-③ Stripeログイン
-.\stripe login
-
-ブラウザが開く → Allow access
-ターミナルに：
-
-Done! The Stripe CLI is configured...
-
-が出ればOK
-
-④ Webhook転送開始（最重要）
-
-⚠ FastAPI（docker）が起動している状態で
-
-.\stripe listen --forward-to localhost:8000/api/stripe/webhook
-
-成功すると：
-
-Ready! Your webhook signing secret is:
-whsec_xxxxx
-⑤ backend/.env に入れる
+```
 STRIPE_WEBHOOK_SECRET=whsec_xxxxx
-⑥ backend再起動（必須）
+```
+
+1. backend再起動
+
+```
 docker compose down
 docker compose up --build
-🍎 Mac（Homebrewあり）
-① インストール
+```
+
+<br>
+
+### Mac
+
+インストール
+
+```
 brew install stripe/stripe-cli/stripe
-② 確認
-stripe --version
-③ ログイン
+```
+
+確認
+
+```
+stripe--version
+```
+
+ログイン
+
+```
 stripe login
-④ Webhook転送
+```
+
+Webhook
+
+```
+stripe listen--forward-to localhost:8000/api/stripe/webhook
+```
+
+<br>
+
+## ❗️ Important
+
+Stripe webhook は **毎回起動が必要**です。
+
+```
 stripe listen --forward-to localhost:8000/api/stripe/webhook
-⑤ .env に whsec_ を入れる
-⑥ backend再起動
-🔥 超重要な注意
-1️⃣ stripe listen は毎回起動が必要
+```
 
-止めるとWebhookは来ません。
-成功すると：
+表示される
 
-Ready! Your webhook signing secret is:
-whsec_xxxxxxxxx
+```
+whsec_xxxxx
+```
 
-この whsec_ を
+を `.env` に設定します。
 
-triplogue/backend/.env の
+<br>
 
-STRIPE_WEBHOOK_SECRET=
+## 🔑 Shared Environment Variables
 
-に入れます。
+チームで共有するキー
 
-2️⃣ チーム全員が自分のPCで listen を起動する
-
-whsec_ は各自違います。
-
-3️⃣ 共有するのはこの3つ
+```
 STRIPE_SECRET_KEY
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 STRIPE_PRICE_ID
+```

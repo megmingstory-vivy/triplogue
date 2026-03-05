@@ -14,6 +14,17 @@ Triplogueでは以下の原則でデータ構造を設計する。
 
 <br>
 
+## テーブル一覧
+
+| Table         | 役割             |
+| ------------- | ---------------- |
+| trips         | 旅のメタ情報     |
+| pins          | 体験（地図ピン） |
+| photos        | 写真素材         |
+| subscriptions | サブスク状態     |
+
+<br>
+
 ## ER図
 
 ```mermaid
@@ -77,17 +88,6 @@ erDiagram
 ```
 
   <br>
-
-## テーブル一覧
-
-| Table         | 役割             |
-| ------------- | ---------------- |
-| trips         | 旅のメタ情報     |
-| pins          | 体験（地図ピン） |
-| photos        | 写真素材         |
-| subscriptions | サブスク状態     |
-
-<br>
 
 ## trips
 
@@ -226,22 +226,14 @@ Storageのオブジェクトを参照する。
 
 <br>
 
-## 関係図
+## 設計の中心
+
+Triplogueでは **Pin（体験）を中心にデータを構成する。**
 
 ```
-
-users
- └ Trip
-      └ Pin (experience)
-           └ Photos
-
+Trip
+ └ Pin
+    └ Photos
 ```
 
-サブスク
-
-```
-
-users
- └ subscriptions
-
-```
+生成文章は **Trip単位**で保存される。

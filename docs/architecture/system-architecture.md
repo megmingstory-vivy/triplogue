@@ -13,7 +13,7 @@ Triplogueは「旅を読む」体験を提供するために、以下を統合�
 
 <br>
 
-## 構成図（論理）
+### 構成図（論理）
 
 ```mermaid
 flowchart TB
@@ -47,8 +47,6 @@ flowchart TB
   STRIPE -->|Sync| DB
 ```
 
----
-
 <br>
 
 ## データの中心
@@ -64,7 +62,28 @@ flowchart TB
 
 ## ユーザーフローとシステム処理
 
-Triplogueの基本的な動作は以下の流れで構成される。
+Triplogue の主要なユーザー操作と、システム内部の処理フロー
+
+### Overview
+
+```mermaid
+flowchart LR
+
+UI[Next.js UI]
+
+API[API Routes]
+
+DB[(Supabase DB)]
+
+ST[(Storage)]
+
+AI[OpenAI]
+
+UI --> API
+API --> DB
+API --> ST
+API --> AI
+```
 
 ### 1. アプリ起動（ログイン確認）
 

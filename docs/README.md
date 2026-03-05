@@ -15,67 +15,6 @@ Triplogue は、旅の写真・位置情報・メモをもとに
 
 <br>
 
-## ドキュメント構成
-
-### Product
-
----
-
-プロダクト設計
-
-- [Concept](./product/concept.md)
-  Triplogueのコンセプト・設計思想
-
-- [User Flow](./product/user-flow.md)
-  ユーザー体験の流れ
-
-<br>
-
-### Architecture
-
----
-
-システム設計
-
-- [System Architecture](./architecture/system-architecture.md)
-  システム構成
-
-- [API Specification](./architecture/api-spec.md)
-  API設計
-
-- [Database Schema](./architecture/db-schema.md)
-  DB設計
-
-- [Subscription Control](./architecture/subscription-control.md)
-  課金・サブスク制御仕様
-
-<br>
-
-## ADR
-
-設計判断の記録
-
-- [ADR 0001: Architecture Decisions](./adr/0001-architecture-decisions.md)
-
-<br>
-
-## Development
-
-開発ルール
-
-- [GitHub Workflow](./development/github-workflow.md)
-  GitHub運用ルール
-
-<br>
-
-## Glossary
-
-用語定義
-
-- [Glossary](./glossary.md)
-
-<br>
-
 ## システム概要
 
 Triplogueは以下の構成で動作します。
@@ -139,18 +78,21 @@ Trip
 
 初めて読む場合は以下の順番がおすすめです。
 
-1. Concept
-2. User Flow
-3. System Architecture
-4. API Spec
-5. DB Schema
+1 Concept
+2 User Flow
+3 System Architecture
+4 Tech Stack
+5 Data Model
+6 Project Structure
+7 API Spec
+8 DB Schema
 
 この順番で読むと、
 Triplogueの設計思想 → 実装仕様まで理解できます。
 
 <br>
 
-## Documentation Index
+## Index
 
 Triplogue の設計ドキュメント一覧
 
@@ -162,19 +104,30 @@ Triplogue の設計ドキュメント一覧
 - [User Flow](./product/user-flow.md)  
   ユーザー体験の流れ
 
+<br>
+
 ### Architecture
 
-- [System Architecture](./architecture/system-architecture.md)  
+- [System Architecture](./architecture/system-architecture.md)
   システム構成
 
-- [API Specification](./architecture/api-spec.md)  
+- [Tech Stack](./architecture/tech-stack.md)
+  使用技術の一覧
+
+- [Project Structure](./architecture/project-structure.md)
+  リポジトリ構成
+
+- [API Specification](./architecture/api-spec.md)
   API設計
 
-- [Database Schema](./architecture/db-schema.md)  
+- [Data Model](./architecture/data-model.md)
+  ドメインモデル
+
+- [Database Schema](./architecture/db-schema.md)
   DB設計
 
-- [Subscription Control](./architecture/subscription-control.md)  
-  課金・サブスク制御仕様
+- [Subscription Control](./architecture/subscription-control.md)
+  課金仕様
 
 ### ADR
 

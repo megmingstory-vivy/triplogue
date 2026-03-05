@@ -30,7 +30,7 @@ Triplogue の主要画面
 
 <br>
 
-## 🏗 Architecture
+## 🏗 System Architecture
 
 ```mermaid
 flowchart LR
@@ -66,18 +66,22 @@ Triplogueは以下の構成で動作します。
 
 詳細設計は `docs/` にまとめています。
 
+👉🏻 **[Docs Index](docs/README.md)**
+
+<br>
+
+**主要ドキュメント**
+
 | Document                                                          | Description          |
 | ----------------------------------------------------------------- | -------------------- |
 | [Concept](docs/product/concept.md)                                | プロダクトコンセプト |
 | [User Flow](docs/product/user-flow.md)                            | ユーザー体験         |
 | [System Architecture](docs/architecture/system-architecture.md)   | システム構成         |
+| [Tech Stack](docs/architecture/tech-stack.md)                     | 使用技術             |
+| [Data Model](docs/architecture/data-model.md)                     | ドメインモデル       |
 | [API Specification](docs/architecture/api-spec.md)                | API設計              |
 | [Database Schema](docs/architecture/db-schema.md)                 | DB設計               |
 | [Subscription Control](docs/architecture/subscription-control.md) | 課金仕様             |
-
-<br>
-
-👉 **[Docs Index(目次)](docs/README.md)**
 
 <br>
 
@@ -91,14 +95,20 @@ Triplogueは以下の構成で動作します。
 ### Backend
 
 - FastAPI
-- Supabase
 
-### Infrastructure
+### Platform
 
 - Supabase (Auth / PostgreSQL / Storage)
+
+### External Services
+
 - Stripe (Subscription)
 - OpenAI API (文章生成)
+- Google Maps API
 
+<br>
+
+👉🏻 詳細はこちら: [Tech Stack](docs/architecture/tech-stack.md)
 <br>
 
 ## 📁 Project Structure
@@ -119,12 +129,17 @@ TeamB_Triplogue
 │   │
 │   ├ architecture
 │   │   ├ system-architecture.md
+│   │   ├ tech-stack.md
+│   │   ├ data-model.md
+│   │   ├ project-structure.md
 │   │   ├ api-spec.md
 │   │   ├ db-schema.md
 │   │   └ subscription-control.md
 │   │
 │   └ development
 │       └ github-workflow.md
+│
+├ adr
 │
 └ README.md
 ```
@@ -197,7 +212,7 @@ SUPABASE_ANON_KEY=ANON_KEY
 ### Start
 
 ```
-docker compose up--build
+docker compose up　--build
 ```
 
 → http://localhost:8000/docs
@@ -234,15 +249,15 @@ http://localhost:3000/read/trips/[tripId]?sub=1
 **Mac**
 
 ```
-python3-m pip install pre-commit
-python3-m pre_commit install
+python3　-m pip install pre-commit
+python3　-m pre_commit install
 ```
 
 **Windows**
 
 ```
-py-mpipinstallpre-commit
-py-mpre_commitinstall
+py　-m　pip　install　pre-commit
+py　-m　pre_commit　install
 ```
 
 以降は `git commit` 時に自動チェックされます。

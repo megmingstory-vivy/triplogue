@@ -41,7 +41,7 @@ function badgeFor(status: TripStatusUI) {
       return {
         text: "更新あり",
         className:
-          "bg-amber-800 bg-opacity-80 !text-[#F5F5F0] ring-amber-800 backdrop-blur-md",
+          "!bg-amber-700 bg-opacity-30 !text-[#F5F5F0] ring-amber-800 backdrop-blur-md",
       };
   }
 }
